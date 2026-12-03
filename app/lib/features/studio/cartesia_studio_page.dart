@@ -377,7 +377,9 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                       initialValue: _emotion,
                       decoration: const InputDecoration(
                         labelText: 'Voice emotion',
-                        helperText: 'Auto lets Sonic interpret the script naturally.',
+                        helperText: _language == 'en'
+                            ? 'Cartesia applies explicit emotion cues to English. Other languages use natural context inference.'
+                            : 'Sonic infers natural emotion from this language. Explicit emotion tags are currently applied to English only.',
                         filled: true,
                       ),
                       items: const [
@@ -391,7 +393,9 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                         DropdownMenuItem<String?>(value: 'grateful', child: Text('Grateful')),
                         DropdownMenuItem<String?>(value: 'apologetic', child: Text('Apologetic')),
                       ],
-                      onChanged: (value) => setState(() => _emotion = value),
+                      onChanged: _language == 'en'
+                          ? (value) => setState(() => _emotion = value)
+                          : null,
                     ),
                     const SizedBox(height: 14),
                     if (_dictionaries.isNotEmpty)
@@ -536,7 +540,10 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
       ],
       onChanged: (value) {
         if (value == null || value == _language) return;
-        setState(() => _language = value);
+        setState(() {
+          _language = value;
+          if (value != 'en') _emotion = null;
+        });
         _loadVoices();
       },
     );
