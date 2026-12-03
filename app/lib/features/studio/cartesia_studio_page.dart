@@ -383,7 +383,7 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String?>(
                       initialValue: _emotion,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Voice emotion',
                         helperText: _language == 'en'
                             ? 'Cartesia applies explicit emotion cues to English. Other languages use natural context inference.'
