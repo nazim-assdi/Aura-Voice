@@ -18,7 +18,7 @@
     generatedAudio: null,
     editor: { source: null, blob: null, url: null, duration: 0, buffer: null },
     dubbing: { blob: null, url: null },
-    realtime: { active: false, stream: null, audioContext: null, processor: null, sttSocket: null, ttsSocket: null, history: [], busy: false },
+    realtime: { active: false, stream: null, audioContext: null, processor: null, sttSocket: null, ttsSocket: null, history: [], busy: false, wordTimings: [] },
     generating: false,
     cartesiaModulePromise: null,
     authMode: 'login',
@@ -1285,7 +1285,9 @@
       model_id: rt.modelId || 'sonic-3.6',
       voice: voiceId,
       output_format: { container: 'raw', encoding: 'pcm_f32le', sample_rate: sampleRate },
-      language: $('realtimeLanguage').value
+      language: $('realtimeLanguage').value,
+      add_timestamps: true,
+      add_phoneme_timestamps: true
     });
     await ctx.push({ transcript: text });
     await ctx.no_more_inputs();
@@ -1309,6 +1311,27 @@
           const startAt = Math.max(nextStartTime, audioContext.currentTime + 0.015);
           source.start(startAt);
           nextStartTime = startAt + audioBuffer.duration;
+        } else if (event.type === 'timestamps' && event.word_timestamps) {
+          const timing = event.word_timestamps;
+          const words = Array.isArray(timing.words) ? timing.words : [];
+          const starts = Array.isArray(timing.start) ? timing.start : [];
+          const ends = Array.isArray(timing.end) ? timing.end : [];
+          rt.wordTimings = words.map((word, index) => ({
+            word,
+            start: Number(starts[index] ?? 0),
+            end: Number(ends[index] ?? starts[index] ?? 0)
+          }));
+          const timingPanel = $('realtimeTimingPanel');
+          const timingSummary = $('realtimeTimingSummary');
+          if (timingPanel && timingSummary && rt.wordTimings.length) {
+            const preview = rt.wordTimings.slice(0, 8).map(item =>
+              item.word + ' (' + item.start.toFixed(2) + '–' + item.end.toFixed(2) + 's)'
+            ).join(' · ');
+            timingSummary.textContent =
+              rt.wordTimings.length + ' word timings received. ' + preview +
+              (rt.wordTimings.length > 8 ? ' …' : '');
+            timingPanel.hidden = false;
+          }
         } else if (event.type === 'error') {
           throw new Error(event.message || event.title || 'Cartesia TTS stream failed.');
         }
