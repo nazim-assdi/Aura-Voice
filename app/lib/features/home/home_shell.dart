@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/services/api_client.dart';
 import '../../core/theme/aura_theme.dart';
 import '../studio/cartesia_studio_page.dart';
+import '../voice/voice_lab_page.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({required this.onSignOut, super.key});
@@ -24,6 +25,7 @@ class _HomeShellState extends State<HomeShell> {
         onSignOut: widget.onSignOut,
       ),
       const StudioPage(),
+      const VoiceLabPage(),
       const LibraryPage(),
     ];
     return Scaffold(
@@ -34,6 +36,7 @@ class _HomeShellState extends State<HomeShell> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.graphic_eq_rounded), label: 'Studio'),
+          NavigationDestination(icon: Icon(Icons.record_voice_over_rounded), label: 'Voice Lab'),
           NavigationDestination(icon: Icon(Icons.library_music_rounded), label: 'Library'),
         ],
       ),
