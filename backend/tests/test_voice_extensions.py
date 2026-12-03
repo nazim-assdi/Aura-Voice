@@ -29,12 +29,26 @@ class FakeCartesiaProvider:
         self.deleted_voice = voice_id
 
     async def list_voices(self, **kwargs):
-        return [{
-            "id": "cartesia-public-voice-001",
-            "name": "Public sample",
-            "is_public": True,
-            "access": {"type": "public"},
-        }]
+        return [
+            {
+                "id": "cartesia-public-voice-001",
+                "name": "Public sample",
+                "is_public": True,
+                "access": {"type": "public"},
+            },
+            {
+                "id": "cartesia-private-voice-001",
+                "name": "My private clone",
+                "is_public": False,
+                "access": {"type": "private", "visibility": "owner"},
+            },
+            {
+                "id": "someone-elses-private-voice",
+                "name": "Another user's clone",
+                "is_public": False,
+                "access": {"type": "private", "visibility": "owner"},
+            },
+        ]
 
     async def create_pronunciation_dictionary(self, **kwargs):
         return {"id": "cartesia-private-dict-001"}
@@ -77,6 +91,7 @@ def test_voice_clone_is_private_and_source_is_not_retained(authenticated_client,
     register(authenticated_client)
     provider = FakeCartesiaProvider()
     monkeypatch.setattr(voices_endpoint, "get_speech_provider", lambda: provider)
+    monkeypatch.setattr(speech_endpoint, "get_speech_provider", lambda: provider)
     response = authenticated_client.post(
         "/api/v1/voices/clone",
         data={"name": "My Voice", "language": "en", "consent_confirmed": "true"},
@@ -86,6 +101,12 @@ def test_voice_clone_is_private_and_source_is_not_retained(authenticated_client,
     assert response.json()["access"] == "private"
     assert response.json()["source_audio_retained"] is False
     assert response.json()["voice_id"] == "cartesia-private-voice-001"
+    speech_catalogue = authenticated_client.get("/api/v1/speech/voices?language=en")
+    assert speech_catalogue.status_code == 200
+    speech_ids = {item["id"] for item in speech_catalogue.json()["voices"]}
+    assert "cartesia-public-voice-001" in speech_ids
+    assert "cartesia-private-voice-001" in speech_ids
+    assert "someone-elses-private-voice" not in speech_ids
     listed = authenticated_client.get("/api/v1/voices/clones")
     assert len(listed.json()["voices"]) == 1
     profile_id = listed.json()["voices"][0]["id"]
@@ -176,3 +197,31 @@ def test_voice_changer_and_watermark_require_permission(authenticated_client, mo
     )
     assert checked.status_code == 200
     assert checked.json()["detected"] is True
+
+
+
+def test_private_clone_cannot_be_used_by_another_account(authenticated_client, monkeypatch):
+    provider = FakeCartesiaProvider()
+    monkeypatch.setattr(voices_endpoint, "get_speech_provider", lambda: provider)
+    monkeypatch.setattr(speech_endpoint, "get_speech_provider", lambda: provider)
+
+    register(authenticated_client, "owner@example.com")
+    created = authenticated_client.post(
+        "/api/v1/voices/clone",
+        data={"name": "Private voice", "language": "en", "consent_confirmed": "true"},
+        files={"file": ("sample.wav", b"owner-audio", "audio/wav")},
+    )
+    assert created.status_code == 201, created.text
+
+    authenticated_client.post("/api/v1/auth/logout")
+    register(authenticated_client, "other@example.com")
+
+    denied = authenticated_client.post(
+        "/api/v1/speech/generate",
+        json={
+            "text": "Do not use a private clone from another account.",
+            "language": "en",
+            "voice_profile_id": "cartesia-private-voice-001",
+        },
+    )
+    assert denied.status_code == 404
