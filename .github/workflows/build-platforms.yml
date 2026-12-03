@@ -2,7 +2,7 @@ name: Build all platforms
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/cartesia-sonic-tts]
   pull_request:
   workflow_dispatch:
 
