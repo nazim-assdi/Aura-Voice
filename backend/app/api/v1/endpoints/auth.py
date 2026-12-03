@@ -11,6 +11,7 @@ from app.api.deps import CurrentUser, SessionDep
 from app.core.config import settings
 from app.core.client_ip import get_client_ip
 from app.core.limits import enforce_rate_limit
+from app.engines.registry import get_speech_provider
 from app.core.security import (
     auth_not_ready,
     bearer_or_cookie,
@@ -513,6 +514,40 @@ async def delete_account(
             status_code=400,
             detail={"code": "password_incorrect", "message": "Password is incorrect."},
         )
+
+    # Delete provider-side private assets before removing the local account mapping.
+    # If Cartesia is unavailable, keep the account and its local profile records so the
+    # owner can retry deletion later rather than silently orphaning paid provider assets.
+    private_voices = list(await session.scalars(
+        select(VoiceProfile).where(
+            VoiceProfile.owner_id == user.id,
+            VoiceProfile.revoked_at.is_(None),
+        )
+    ))
+    private_dictionaries = list(await session.scalars(
+        select(PronunciationDictionary).where(
+            PronunciationDictionary.owner_id == user.id,
+        )
+    ))
+    if private_voices or private_dictionaries:
+        provider = get_speech_provider()
+        if not provider.is_ready:
+            raise HTTPException(
+                status_code=503,
+                detail="The voice provider is unavailable; try account deletion again later.",
+            )
+        try:
+            for profile in private_voices:
+                await provider.delete_voice(profile.provider_voice_id)
+            for dictionary in private_dictionaries:
+                await provider.delete_pronunciation_dictionary(
+                    dictionary.provider_dictionary_id
+                )
+        except RuntimeError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail="The private voice assets could not all be deleted. Your account is unchanged; retry later.",
+            ) from exc
 
     # Delete private content explicitly as well as relying on database FK cascades.
     await session.execute(delete(AudioAsset).where(AudioAsset.owner_id == user.id))
