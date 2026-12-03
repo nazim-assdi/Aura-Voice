@@ -269,6 +269,10 @@
             <div class="realtime-controls"><button class="primary-button" id="startConversationButton">◉ Start conversation</button><button class="secondary-button" id="stopConversationButton" disabled>End session</button></div>
             <div class="realtime-text-fallback"><label class="field-label" for="realtimeTextInput">TEXT INPUT FALLBACK</label><div class="text-send-row"><input id="realtimeTextInput" class="text-input" placeholder="Type a message if microphone is unavailable…"><button class="secondary-button" id="sendRealtimeText">Send</button></div></div>
             <div class="notice-bar" id="realtimeNotice" role="status" aria-live="polite"></div>
+            <div class="realtime-info" id="realtimeTimingPanel" hidden>
+              <strong>Word-level timing</strong>
+              <p id="realtimeTimingSummary">Timing data appears when the stream returns timestamps.</p>
+            </div>
           </section>
           <aside class="panel realtime-side">
             <p class="eyebrow">SESSION SETTINGS</p>
