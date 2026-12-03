@@ -87,6 +87,43 @@ class ApiClient {
     return first;
   }
 
+  Future<http.Response> _sendMultipart({
+    required String path,
+    required Uint8List bytes,
+    required String filename,
+    required Map<String, String> fields,
+    String fileField = 'file',
+    String accept = 'application/json',
+    Duration timeout = const Duration(seconds: 120),
+  }) async {
+    Future<http.Response> sendOnce() async {
+      final request = http.MultipartRequest('POST', _uri(path));
+      request.headers.addAll(await _headers(accept: accept));
+      request.fields.addAll(fields);
+      request.files.add(
+        http.MultipartFile.fromBytes(fileField, bytes, filename: filename),
+      );
+      final streamed = await request.send().timeout(timeout);
+      return http.Response.fromStream(streamed);
+    }
+
+    var response = await sendOnce();
+    if (response.statusCode == 401 && await _refreshSession()) {
+      response = await sendOnce();
+    }
+    return response;
+  }
+
+  Map<String, dynamic> _decodeMap(http.Response response, String fallback) {
+    try {
+      final value = jsonDecode(response.body);
+      if (value is Map<String, dynamic>) return value;
+    } catch (_) {
+      // The caller receives a stable fallback rather than a JSON parser error.
+    }
+    throw Exception(fallback);
+  }
+
   Future<ApiHealthStatus> getHealthStatus() async {
     try {
       final response = await http
@@ -238,6 +275,7 @@ class ApiClient {
     required String audioFormat,
     String? emotion,
     String? voiceId,
+    String? pronunciationDictionaryId,
   }) async {
     final response = await _send(
       (headers) => http.post(
@@ -256,6 +294,9 @@ class ApiClient {
           if (emotion != null && emotion.isNotEmpty) 'emotion': emotion,
           if (voiceId != null && voiceId.isNotEmpty)
             'voice_profile_id': voiceId,
+          if (pronunciationDictionaryId != null &&
+              pronunciationDictionaryId.isNotEmpty)
+            'pronunciation_dict_id': pronunciationDictionaryId,
         }),
       ),
     );
@@ -267,6 +308,168 @@ class ApiClient {
       throw Exception('The speech engine returned an empty audio file.');
     }
     return response.bodyBytes;
+  }
+
+  Future<List<Map<String, dynamic>>> listVoiceClones() async {
+    final response = await _send(
+      (headers) => http.get(_uri('/api/v1/voices/clones'), headers: headers),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not load private voices.'));
+    }
+    final decoded = _decodeMap(response, 'The private voice response was invalid.');
+    return (decoded['voices'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createVoiceClone({
+    required Uint8List bytes,
+    required String filename,
+    required String name,
+    required String language,
+  }) async {
+    final response = await _sendMultipart(
+      path: '/api/v1/voices/clone',
+      bytes: bytes,
+      filename: filename,
+      fileField: 'file',
+      fields: {
+        'name': name,
+        'language': language,
+        'consent_confirmed': 'true',
+      },
+    );
+    if (response.statusCode != 201) {
+      throw Exception(_responseMessage(response, 'Voice cloning failed.'));
+    }
+    return _decodeMap(response, 'Cartesia returned an invalid voice profile.');
+  }
+
+  Future<void> deleteVoiceClone(String profileId) async {
+    final response = await _send(
+      (headers) => http.delete(
+        _uri('/api/v1/voices/clones/$profileId'),
+        headers: headers,
+      ),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not delete the voice profile.'));
+    }
+  }
+
+  Future<Uint8List> changeVoice({
+    required Uint8List bytes,
+    required String filename,
+    required String targetVoiceId,
+    required String language,
+  }) async {
+    final response = await _sendMultipart(
+      path: '/api/v1/speech/voice-changer',
+      bytes: bytes,
+      filename: filename,
+      fields: {
+        'target_voice_id': targetVoiceId,
+        'language': language,
+        'consent_confirmed': 'true',
+      },
+      accept: 'audio/mpeg',
+      timeout: const Duration(seconds: 180),
+    );
+    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      throw Exception(_responseMessage(response, 'Voice conversion failed.'));
+    }
+    return response.bodyBytes;
+  }
+
+  Future<Map<String, dynamic>> detectWatermark({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final response = await _sendMultipart(
+      path: '/api/v1/speech/watermark/detect',
+      bytes: bytes,
+      filename: filename,
+      fields: {'consent_confirmed': 'true'},
+      timeout: const Duration(seconds: 120),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Watermark detection failed.'));
+    }
+    return _decodeMap(response, 'The watermark response was invalid.');
+  }
+
+  Future<List<Map<String, dynamic>>> listPronunciationDictionaries() async {
+    final response = await _send(
+      (headers) => http.get(
+        _uri('/api/v1/voices/pronunciation-dictionaries'),
+        headers: headers,
+      ),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not load pronunciation dictionaries.'));
+    }
+    final decoded = _decodeMap(response, 'The dictionary response was invalid.');
+    return (decoded['dictionaries'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createPronunciationDictionary({
+    required String name,
+    required String description,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final response = await _send(
+      (headers) => http.post(
+        _uri('/api/v1/voices/pronunciation-dictionaries'),
+        headers: {...headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'name': name,
+          'description': description,
+          'items': items,
+        }),
+      ),
+    );
+    if (response.statusCode != 201) {
+      throw Exception(_responseMessage(response, 'Could not create the dictionary.'));
+    }
+    return _decodeMap(response, 'Cartesia returned an invalid dictionary response.');
+  }
+
+  Future<Map<String, dynamic>> updatePronunciationDictionary({
+    required String id,
+    required String name,
+    required String description,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final response = await _send(
+      (headers) => http.patch(
+        _uri('/api/v1/voices/pronunciation-dictionaries/$id'),
+        headers: {...headers, 'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'name': name,
+          'description': description,
+          'items': items,
+        }),
+      ),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not update the dictionary.'));
+    }
+    return _decodeMap(response, 'The dictionary update response was invalid.');
+  }
+
+  Future<void> deletePronunciationDictionary(String id) async {
+    final response = await _send(
+      (headers) => http.delete(
+        _uri('/api/v1/voices/pronunciation-dictionaries/$id'),
+        headers: headers,
+      ),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not delete the dictionary.'));
+    }
   }
 
   String _responseMessage(http.Response response, String fallback) {
