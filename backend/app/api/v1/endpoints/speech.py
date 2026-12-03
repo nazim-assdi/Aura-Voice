@@ -70,7 +70,28 @@ async def list_voices(
             status_code=502,
             detail={"code": "voice_catalogue_unavailable", "message": str(exc)},
         ) from exc
-    return {"provider": provider.name, "voices": voices}
+
+    # The Cartesia account can contain private profiles made by other Aura users.
+    # Only show public voices and the signed-in user's own private clones.
+    owned_profiles = await session.scalars(
+        select(VoiceProfile).where(
+            VoiceProfile.owner_id == user.id,
+            VoiceProfile.revoked_at.is_(None),
+        )
+    )
+    owned_ids = {item.provider_voice_id for item in owned_profiles}
+    visible_voices = []
+    for voice in voices:
+        access = voice.get("access") if isinstance(voice.get("access"), dict) else {}
+        is_public = (
+            voice.get("is_public") is True
+            or voice.get("access") == "public"
+            or access.get("type") == "public"
+            or access.get("visibility") == "public"
+        )
+        if voice.get("id") in owned_ids or is_public:
+            visible_voices.append(voice)
+    return {"provider": provider.name, "voices": visible_voices}
 
 
 @router.post("/generate")
