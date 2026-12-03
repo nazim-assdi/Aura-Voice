@@ -427,8 +427,8 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                           helperText: 'Optional word and name pronunciation corrections.',
                           filled: true,
                         ),
-                        items: [
-                          const DropdownMenuItem<String?>(
+                        items: <DropdownMenuItem<String?>>[
+                          DropdownMenuItem<String?>(
                             value: null,
                             child: Text('No pronunciation dictionary'),
                           ),

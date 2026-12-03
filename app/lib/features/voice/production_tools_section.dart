@@ -299,8 +299,8 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: () async {
-              final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['wav'], allowMultiple: true);
-              if (mounted && result != null) { setState(() => _pvcFiles = result.files); }
+              final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['wav']);
+              if (mounted && result.isNotEmpty) { setState(() => _pvcFiles = result); }
             },
             icon: const Icon(Icons.audio_file_rounded),
             label: Text(_pvcFiles.isEmpty ? 'Select multiple WAV samples' : '${_pvcFiles.length} WAV samples selected'),

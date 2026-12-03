@@ -26,6 +26,6 @@ The default feature quotas are 2 clone requests, 10 voice conversions, 20 waterm
 - `POST /api/v1/production/sound-effects` uses ElevenLabs Sound Effects v3; `POST /api/v1/production/audio/noise-removal` uses ElevenLabs Audio Isolation and requires a separate permission confirmation.
 - `POST /api/v1/production/lipsync` sends MP4 and WAV/MP3 assets to Sync Labs and returns an asynchronous owner-scoped job; `GET /api/v1/production/lipsync/{job_id}` polls render status/output URL.
 - Cartesia TTS `emphasis_phrases` inserts supported volume tags around selected phrases. It does not alter pitch or phoneme stress.
-- The browser multi-track timeline is local-only: two video lanes and two audio lanes, clip move/trim/split, opacity, mute/gain, preview and WebM export. It does not yet persist projects, export MP4 or include full transitions/keyframes/subtitle workflows.
+- The browser multi-track timeline is local-only: three video lanes and three audio lanes, clip move/trim/split, opacity, mute/gain, preview and WebM export. It does not yet persist projects, export MP4 or include full transitions/keyframes/subtitle workflows.
 
 Optional provider secrets are `AURA_ELEVENLABS_API_KEY` and `AURA_SYNC_API_KEY`. Do not expose them in Flutter, JS or web builds.

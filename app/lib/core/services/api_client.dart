@@ -114,6 +114,34 @@ class ApiClient {
     return response;
   }
 
+  Future<http.Response> _sendMultipartFiles({
+    required String path,
+    required List<Map<String, Object>> uploads,
+    required Map<String, String> fields,
+    String accept = 'application/json',
+    Duration timeout = const Duration(seconds: 180),
+  }) async {
+    Future<http.Response> sendOnce() async {
+      final request = http.MultipartRequest('POST', _uri(path));
+      request.headers.addAll(await _headers(accept: accept));
+      request.fields.addAll(fields);
+      for (final upload in uploads) {
+        request.files.add(http.MultipartFile.fromBytes(
+          upload['field'] as String,
+          upload['bytes'] as Uint8List,
+          filename: upload['filename'] as String,
+        ));
+      }
+      return http.Response.fromStream(await request.send().timeout(timeout));
+    }
+
+    var response = await sendOnce();
+    if (response.statusCode == 401 && await _refreshSession()) {
+      response = await sendOnce();
+    }
+    return response;
+  }
+
   Map<String, dynamic> _decodeMap(http.Response response, String fallback) {
     try {
       final value = jsonDecode(response.body);
@@ -490,6 +518,183 @@ class ApiClient {
     }
     return '$fallback (HTTP ${response.statusCode})';
   }
+
+  Future<List<Map<String, dynamic>>> listProfessionalClones() async {
+    final response = await _send((headers) => http.get(
+      _uri('/api/v1/production/voices/pro-clones'), headers: headers,
+    ));
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not load professional voice jobs.'));
+    }
+    final decoded = _decodeMap(response, 'Professional voice response was invalid.');
+    return (decoded['enrollments'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createProfessionalClone({
+    required List<Map<String, Object>> wavFiles,
+    required String name,
+    required String language,
+  }) async {
+    final response = await _sendMultipartFiles(
+      path: '/api/v1/production/voices/pro-clones',
+      uploads: wavFiles,
+      fields: {'name': name, 'language': language, 'consent_confirmed': 'true'},
+      timeout: const Duration(minutes: 8),
+    );
+    if (response.statusCode != 201) {
+      throw Exception(_responseMessage(response, 'Professional clone enrollment failed.'));
+    }
+    return _decodeMap(response, 'Professional clone response was invalid.');
+  }
+
+  Future<Map<String, dynamic>> refreshProfessionalClone(String id) async {
+    final response = await _send((headers) => http.get(
+      _uri('/api/v1/production/voices/pro-clones/$id'), headers: headers,
+    ));
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not refresh professional clone status.'));
+    }
+    return _decodeMap(response, 'Professional clone status was invalid.');
+  }
+
+  Future<void> deleteProfessionalClone(String id) async {
+    final response = await _send((headers) => http.delete(
+      _uri('/api/v1/production/voices/pro-clones/$id'), headers: headers,
+    ));
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not delete professional clone.'));
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listElevenLabsVoices() async {
+    final response = await _send((headers) => http.get(
+      _uri('/api/v1/production/elevenlabs/voices'), headers: headers,
+    ));
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not load ElevenLabs voices.'));
+    }
+    final decoded = _decodeMap(response, 'ElevenLabs voice list was invalid.');
+    return (decoded['voices'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+
+  Future<Uint8List> generateAdvancedSpeech({
+    required String text,
+    required String voiceId,
+    required double stability,
+    required double clarity,
+    required double style,
+    required double speed,
+    required double pitchSemitones,
+  }) async {
+    final response = await _send((headers) => http.post(
+      _uri('/api/v1/production/elevenlabs/tts'),
+      headers: {...headers, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg'},
+      body: jsonEncode({
+        'text': text, 'voice_id': voiceId, 'stability': stability,
+        'clarity': clarity, 'style': style, 'speed': speed,
+        'pitch_semitones': pitchSemitones,
+      }),
+    ));
+    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      throw Exception(_responseMessage(response, 'Advanced voice generation failed.'));
+    }
+    return response.bodyBytes;
+  }
+
+  Future<Uint8List> generateSoundEffect({
+    required String prompt,
+    required double durationSeconds,
+    required bool loop,
+    required double promptInfluence,
+  }) async {
+    final response = await _send((headers) => http.post(
+      _uri('/api/v1/production/sound-effects'),
+      headers: {...headers, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg'},
+      body: jsonEncode({
+        'prompt': prompt, 'duration_seconds': durationSeconds,
+        'loop': loop, 'prompt_influence': promptInfluence,
+      }),
+    ));
+    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      throw Exception(_responseMessage(response, 'Sound-effect generation failed.'));
+    }
+    return response.bodyBytes;
+  }
+
+  Future<Uint8List> removeNoise({
+    required Uint8List bytes,
+    required String filename,
+  }) async {
+    final response = await _sendMultipart(
+      path: '/api/v1/production/audio/noise-removal',
+      bytes: bytes,
+      filename: filename,
+      fields: {'consent_confirmed': 'true'},
+      accept: 'audio/mpeg',
+      timeout: const Duration(minutes: 3),
+    );
+    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      throw Exception(_responseMessage(response, 'AI noise removal failed.'));
+    }
+    return response.bodyBytes;
+  }
+
+  Future<Uint8List> processAudio({
+    required Uint8List bytes,
+    required String filename,
+    required double pitchSemitones,
+    required double clarity,
+  }) async {
+    final response = await _sendMultipart(
+      path: '/api/v1/production/audio/process',
+      bytes: bytes,
+      filename: filename,
+      fields: {
+        'pitch_semitones': pitchSemitones.toString(),
+        'clarity': clarity.toString(),
+      },
+      accept: 'audio/mpeg',
+      timeout: const Duration(minutes: 3),
+    );
+    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      throw Exception(_responseMessage(response, 'Audio processing failed.'));
+    }
+    return response.bodyBytes;
+  }
+
+  Future<Map<String, dynamic>> createLipSyncJob({
+    required Uint8List videoBytes,
+    required String videoFilename,
+    required Uint8List audioBytes,
+    required String audioFilename,
+    required String model,
+  }) async {
+    final response = await _sendMultipartFiles(
+      path: '/api/v1/production/lipsync',
+      uploads: [
+        {'field': 'video', 'bytes': videoBytes, 'filename': videoFilename},
+        {'field': 'audio', 'bytes': audioBytes, 'filename': audioFilename},
+      ],
+      fields: {'consent_confirmed': 'true', 'model': model},
+      timeout: const Duration(minutes: 4),
+    );
+    if (response.statusCode != 201) {
+      throw Exception(_responseMessage(response, 'Lip-sync job creation failed.'));
+    }
+    return _decodeMap(response, 'Lip-sync job response was invalid.');
+  }
+
+  Future<Map<String, dynamic>> refreshLipSyncJob(String jobId) async {
+    final response = await _send((headers) => http.get(
+      _uri('/api/v1/production/lipsync/$jobId'), headers: headers,
+    ));
+    if (response.statusCode != 200) {
+      throw Exception(_responseMessage(response, 'Could not refresh lip-sync job.'));
+    }
+    return _decodeMap(response, 'Lip-sync status response was invalid.');
+  }
 }
 
 class ApiHealthStatus {
@@ -514,3 +719,4 @@ class ApiHealthStatus {
   final String provider;
   final String version;
 }
+
