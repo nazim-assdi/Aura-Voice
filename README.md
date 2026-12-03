@@ -115,7 +115,7 @@ OpenAPI docs are served at `/docs` when the API is running.
 
 Implemented account/session controls and request limits are an initial security baseline, not a guarantee of abuse-proof production operation. Before opening public registration, finish database provisioning, add email verification and password reset, configure a backup/retention policy, move audio bytes to private object storage, add monitoring/abuse review and test quotas under concurrency. Realtime usage also needs provider-side spend monitoring. See [SECURITY.md](SECURITY.md).
 
-Not implemented: voice cloning/enrollment, verified consent records for voice profiles, team workspaces and billing, email verification/password reset, object storage lifecycle, multi-track editing, subtitle export, cryptographic watermarking, offline model packs and signed store releases.
+Still not implemented: professional voice-clone enrollment with verified identity/consent; automatic lip-sync and a full multi-track video timeline; prompt-to-SFX generation; dedicated AI noise removal/enhancement; native stability/clarity, pitch and word-emphasis controls; universal watermark generation/detection; team workspaces and billing; email verification/password reset; private object-storage lifecycle; offline model packs; subtitle export; and signed store releases. The current clone API is an instant private clone with a permission attestation, and watermark support checks Cartesia watermarks only.
 
 ## Build artifacts
 
