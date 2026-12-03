@@ -536,9 +536,9 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
 
   List<DropdownMenuItem<String?>> _pronunciationDictionaryItems() {
     final options = <DropdownMenuItem<String?>>[
-      DropdownMenuItem<String?>(
+      const DropdownMenuItem<String?>(
         value: null,
-        child: const Text('No pronunciation dictionary'),
+        child: Text('No pronunciation dictionary'),
       ),
     ];
     for (final dictionary in _dictionaries) {
