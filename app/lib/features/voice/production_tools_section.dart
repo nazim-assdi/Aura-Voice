@@ -67,7 +67,7 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
   Future<void> _reload() async {
     try {
       final rows = await _api.listProfessionalClones();
-      if (mounted) setState(() => _pvcJobs = rows);
+      if (mounted) { setState(() => _pvcJobs = rows); }
     } catch (_) {}
     try {
       final rows = await _api.listElevenLabsVoices();
@@ -89,33 +89,33 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
 
   Future<Uint8List> _read(PlatformFile file, int maxBytes) async {
     final size = await file.length() ?? 0;
-    if (size < 1 || size > maxBytes) throw Exception('Selected file is empty or exceeds the upload limit.');
+    if (size < 1 || size > maxBytes) { throw Exception('Selected file is empty or exceeds the upload limit.'); }
     return file.readAsBytes();
   }
 
   void _fail(Object error) {
-    if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+    if (mounted) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
   }
 
   Future<void> _startProfessionalClone() async {
-    if (_pvcFiles.isEmpty || !_pvcConsent || _busy) return;
+    if (_pvcFiles.isEmpty || !_pvcConsent || _busy) { return; }
     setState(() { _busy = true; _error = null; _notice = null; });
     try {
-      if (_pvcFiles.length > 10) throw Exception('Choose no more than 10 WAV files.');
+      if (_pvcFiles.length > 10) { throw Exception('Choose no more than 10 WAV files.'); }
       final uploads = <Map<String, Object>>[];
       var total = 0;
       for (final file in _pvcFiles) {
-        if (!file.name.toLowerCase().endsWith('.wav')) throw Exception('Professional cloning accepts WAV files only.');
+        if (!file.name.toLowerCase().endsWith('.wav')) { throw Exception('Professional cloning accepts WAV files only.'); }
         final size = await file.length() ?? 0;
-        if (size < 1 || size > 96 * 1024 * 1024) throw Exception('Each WAV file must be under 96 MB.');
+        if (size < 1 || size > 96 * 1024 * 1024) { throw Exception('Each WAV file must be under 96 MB.'); }
         total += size;
-        if (total > 300 * 1024 * 1024) throw Exception('Training files together must be under 300 MB.');
+        if (total > 300 * 1024 * 1024) { throw Exception('Training files together must be under 300 MB.'); }
         uploads.add({'field': 'files', 'bytes': await file.readAsBytes(), 'filename': file.name});
       }
       final result = await _api.createProfessionalClone(
         wavFiles: uploads, name: _pvcName.text.trim(), language: _pvcLanguage,
       );
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() {
         _pvcFiles = [];
         _pvcConsent = false;
@@ -125,14 +125,14 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
     } catch (error) {
       _fail(error);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) { setState(() => _busy = false); }
     }
   }
 
   Future<void> _refreshPvc(String id) async {
     try {
       final result = await _api.refreshProfessionalClone(id);
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() {
         final i = _pvcJobs.indexWhere((row) => row['id'] == id);
         if (i >= 0) _pvcJobs[i] = {..._pvcJobs[i], ...result};
@@ -144,14 +144,14 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
   Future<void> _deletePvc(String id) async {
     try {
       await _api.deleteProfessionalClone(id);
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() => _notice = 'Professional clone and provider training assets deleted.');
       await _reload();
     } catch (error) { _fail(error); }
   }
 
   Future<void> _generateTts() async {
-    if (_elevenVoiceId == null || _advancedText.text.trim().isEmpty || _busy) return;
+    if (_elevenVoiceId == null || _advancedText.text.trim().isEmpty || _busy) { return; }
     setState(() { _busy = true; _error = null; _notice = null; });
     try {
       final bytes = await _api.generateAdvancedSpeech(
@@ -159,45 +159,45 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
         stability: _stability, clarity: _clarity, style: _style,
         speed: _speed, pitchSemitones: _pitch,
       );
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() { _latestAudio = bytes; _latestName = 'aura-advanced-voice'; _notice = 'Advanced voice render completed.'; });
       await _player.play(BytesSource(bytes));
     } catch (error) { _fail(error); }
-    finally { if (mounted) setState(() => _busy = false); }
+    finally { if (mounted) { setState(() => _busy = false); } }
   }
 
   Future<void> _generateSfx() async {
-    if (_sfxPrompt.text.trim().length < 4 || _busy) return;
+    if (_sfxPrompt.text.trim().length < 4 || _busy) { return; }
     setState(() { _busy = true; _error = null; _notice = null; });
     try {
       final bytes = await _api.generateSoundEffect(
         prompt: _sfxPrompt.text.trim(), durationSeconds: _sfxDuration,
         loop: _sfxLoop, promptInfluence: _sfxInfluence,
       );
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() { _latestAudio = bytes; _latestName = 'aura-generated-sfx'; _notice = 'Sound effect generated.'; });
       await _player.play(BytesSource(bytes));
     } catch (error) { _fail(error); }
-    finally { if (mounted) setState(() => _busy = false); }
+    finally { if (mounted) { setState(() => _busy = false); } }
   }
 
   Future<void> _removeNoise() async {
     final file = _noiseFile;
-    if (file == null || !_noiseConsent || _busy) return;
+    if (file == null || !_noiseConsent || _busy) { return; }
     setState(() { _busy = true; _error = null; _notice = null; });
     try {
       final bytes = await _api.removeNoise(bytes: await _read(file, 25 * 1024 * 1024), filename: file.name);
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() { _latestAudio = bytes; _latestName = 'aura-noise-isolated'; _noiseConsent = false; _notice = 'Noise isolation completed.'; });
       await _player.play(BytesSource(bytes));
     } catch (error) { _fail(error); }
-    finally { if (mounted) setState(() => _busy = false); }
+    finally { if (mounted) { setState(() => _busy = false); } }
   }
 
   Future<void> _makeLipSync() async {
     final video = _videoFile;
     final audio = _lipAudioFile;
-    if (video == null || audio == null || !_lipConsent || _busy) return;
+    if (video == null || audio == null || !_lipConsent || _busy) { return; }
     setState(() { _busy = true; _error = null; _notice = null; _lipJob = null; });
     try {
       final result = await _api.createLipSyncJob(
@@ -207,31 +207,31 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
         audioFilename: audio.name,
         model: _lipModel,
       );
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() { _lipJob = result; _lipConsent = false; _notice = 'Lip-sync job submitted. Refresh status to retrieve the MP4.'; });
     } catch (error) { _fail(error); }
-    finally { if (mounted) setState(() => _busy = false); }
+    finally { if (mounted) { setState(() => _busy = false); } }
   }
 
   Future<void> _refreshLipSync() async {
     final id = _lipJob?['id']?.toString();
-    if (id == null) return;
+    if (id == null) { return; }
     try {
       final result = await _api.refreshLipSyncJob(id);
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() { _lipJob = result; _notice = 'Lip-sync job: ${result['status']}.'; });
     } catch (error) { _fail(error); }
   }
 
   Future<void> _saveAudio() async {
     final bytes = _latestAudio;
-    if (bytes == null) return;
+    if (bytes == null) { return; }
     try {
       await FileSaver.instance.saveFile(
         name: _latestName, bytes: bytes, fileExtension: 'mp3',
         mimeType: MimeType.custom, customMimeType: 'audio/mpeg',
       );
-      if (mounted) setState(() => _notice = 'MP3 saved.');
+      if (mounted) { setState(() => _notice = 'MP3 saved.'); }
     } catch (error) { _fail(error); }
   }
 
@@ -300,7 +300,7 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
           OutlinedButton.icon(
             onPressed: () async {
               final result = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: const ['wav'], allowMultiple: true);
-              if (mounted && result != null) setState(() => _pvcFiles = result.files);
+              if (mounted && result != null) { setState(() => _pvcFiles = result.files); }
             },
             icon: const Icon(Icons.audio_file_rounded),
             label: Text(_pvcFiles.isEmpty ? 'Select multiple WAV samples' : '${_pvcFiles.length} WAV samples selected'),
@@ -379,7 +379,7 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
           OutlinedButton.icon(
             onPressed: () async {
               final file = await _pickOne(const ['wav', 'mp3', 'ogg', 'flac', 'm4a', 'webm']);
-              if (mounted && file != null) setState(() => _noiseFile = file);
+              if (mounted && file != null) { setState(() => _noiseFile = file); }
             },
             icon: const Icon(Icons.audio_file_rounded),
             label: Text(_noiseFile?.name ?? 'Choose audio to clean'),
@@ -399,7 +399,7 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
           OutlinedButton.icon(
             onPressed: () async {
               final file = await _pickOne(const ['mp4']);
-              if (mounted && file != null) setState(() => _videoFile = file);
+              if (mounted && file != null) { setState(() => _videoFile = file); }
             },
             icon: const Icon(Icons.video_file_rounded),
             label: Text(_videoFile?.name ?? 'Choose MP4 video'),
@@ -408,7 +408,7 @@ class _ProductionToolsSectionState extends State<ProductionToolsSection> {
           OutlinedButton.icon(
             onPressed: () async {
               final file = await _pickOne(const ['wav', 'mp3']);
-              if (mounted && file != null) setState(() => _lipAudioFile = file);
+              if (mounted && file != null) { setState(() => _lipAudioFile = file); }
             },
             icon: const Icon(Icons.audio_file_rounded),
             label: Text(_lipAudioFile?.name ?? 'Choose voice track'),
