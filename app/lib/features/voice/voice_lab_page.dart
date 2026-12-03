@@ -76,7 +76,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
         allowedExtensions: _extensions,
       );
     } catch (error) {
-      if (mounted) setState(() => _error = 'Could not open the audio picker: $error');
+      if (mounted) { setState(() => _error = 'Could not open the audio picker: $error'); }
       return null;
     }
   }
@@ -99,13 +99,13 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
     });
     try {
       final voices = await _api.listVoices(language: _language);
-      if (mounted) setState(() => _voices = voices);
+      if (mounted) { setState(() => _voices = voices); }
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     }
     try {
       final clones = await _api.listVoiceClones();
-      if (mounted) setState(() => _clones = clones);
+      if (mounted) { setState(() => _clones = clones); }
     } catch (error) {
       if (mounted && _error == null) {
         setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
@@ -113,7 +113,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
     }
     try {
       final dictionaries = await _api.listPronunciationDictionaries();
-      if (mounted) setState(() => _dictionaries = dictionaries);
+      if (mounted) { setState(() => _dictionaries = dictionaries); }
     } catch (error) {
       if (mounted && _error == null) {
         setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
@@ -147,7 +147,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
   }
 
   Future<void> _changeLanguage(String? value) async {
-    if (value == null || value == _language) return;
+    if (value == null || value == _language) { return; }
     setState(() {
       _language = value;
       _targetVoiceId = null;
@@ -158,7 +158,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
   Future<void> _createClone() async {
     final file = _cloneFile;
     final name = _cloneName.text.trim();
-    if (file == null || name.length < 2 || !_cloneConsent || _cloning) return;
+    if (file == null || name.length < 2 || !_cloneConsent || _cloning) { return; }
     setState(() {
       _cloning = true;
       _error = null;
@@ -172,23 +172,23 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
         name: name,
         language: _language,
       );
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() {
         _cloneFile = null;
         _cloneConsent = false;
-        _notice = 'Private voice clone created: ' + (result['name']?.toString() ?? name) + '.';
+        _notice = 'Private voice clone created: ${result['name']?.toString() ?? name}.';
       });
       await _reload();
     } catch (error) {
       if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _cloning = false);
+      if (mounted) { setState(() => _cloning = false); }
     }
   }
 
   Future<void> _deleteClone(Map<String, dynamic> clone) async {
     final id = clone['id']?.toString();
-    if (id == null || id.isEmpty) return;
+    if (id == null || id.isEmpty) { return; }
     try {
       await _api.deleteVoiceClone(id);
       if (!mounted) return;
@@ -202,7 +202,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
   Future<void> _convertVoice() async {
     final file = _conversionFile;
     final target = _targetVoiceId;
-    if (file == null || target == null || !_conversionConsent || _converting) return;
+    if (file == null || target == null || !_conversionConsent || _converting) { return; }
     setState(() {
       _converting = true;
       _error = null;
@@ -227,13 +227,13 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
     } catch (error) {
       if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _converting = false);
+      if (mounted) { setState(() => _converting = false); }
     }
   }
 
   Future<void> _saveConverted() async {
     final bytes = _convertedAudio;
-    if (bytes == null) return;
+    if (bytes == null) { return; }
     try {
       await FileSaver.instance.saveFile(
         name: 'aura-voice-converted',
@@ -242,15 +242,15 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
         mimeType: MimeType.custom,
         customMimeType: 'audio/mpeg',
       );
-      if (mounted) setState(() => _notice = 'Converted audio saved.');
+      if (mounted) { setState(() => _notice = 'Converted audio saved.'); }
     } catch (error) {
-      if (mounted) setState(() => _error = 'Could not save converted audio: $error');
+      if (mounted) { setState(() => _error = 'Could not save converted audio: $error'); }
     }
   }
 
   Future<void> _detectWatermark() async {
     final file = _watermarkFile;
-    if (file == null || !_watermarkConsent || _checkingWatermark) return;
+    if (file == null || !_watermarkConsent || _checkingWatermark) { return; }
     setState(() {
       _checkingWatermark = true;
       _error = null;
@@ -269,7 +269,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
     } catch (error) {
       if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _checkingWatermark = false);
+      if (mounted) { setState(() => _checkingWatermark = false); }
     }
   }
 
@@ -277,7 +277,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
     final result = <Map<String, dynamic>>[];
     for (final rawLine in _dictionaryLines.text.split(RegExp(r'\r?\n'))) {
       final line = rawLine.trim();
-      if (line.isEmpty) continue;
+      if (line.isEmpty) { continue; }
       final separator = line.indexOf('=');
       if (separator <= 0 || separator >= line.length - 1) {
         throw Exception('Use one entry per line in the form: word = pronunciation');
@@ -293,7 +293,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
 
   Future<void> _createDictionary() async {
     final name = _dictionaryName.text.trim();
-    if (name.length < 2 || _creatingDictionary) return;
+    if (name.length < 2 || _creatingDictionary) { return; }
     setState(() {
       _creatingDictionary = true;
       _error = null;
@@ -313,7 +313,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
     } catch (error) {
       if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _creatingDictionary = false);
+      if (mounted) { setState(() => _creatingDictionary = false); }
     }
   }
 
@@ -394,7 +394,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
                     fileName: _cloneFile?.name,
                     onPressed: () async {
                       final file = await _pickAudio();
-                      if (mounted && file != null) setState(() => _cloneFile = file);
+                      if (mounted && file != null) { setState(() => _cloneFile = file); }
                     },
                   ),
                   CheckboxListTile(
@@ -422,7 +422,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
                     for (final clone in _clones)
                       _VoiceRow(
                         title: clone['name']?.toString() ?? 'Private voice',
-                        subtitle: 'Private · ' + (clone['language']?.toString() ?? ''),
+                        subtitle: 'Private · ${clone['language']?.toString() ?? ''}',
                         onDelete: () => _deleteClone(clone),
                       ),
                   ],
@@ -457,7 +457,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
                     fileName: _conversionFile?.name,
                     onPressed: () async {
                       final file = await _pickAudio();
-                      if (mounted && file != null) setState(() => _conversionFile = file);
+                      if (mounted && file != null) { setState(() => _conversionFile = file); }
                     },
                   ),
                   CheckboxListTile(
@@ -515,7 +515,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
                     fileName: _watermarkFile?.name,
                     onPressed: () async {
                       final file = await _pickAudio();
-                      if (mounted && file != null) setState(() => _watermarkFile = file);
+                      if (mounted && file != null) { setState(() => _watermarkFile = file); }
                     },
                   ),
                   CheckboxListTile(
