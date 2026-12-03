@@ -571,7 +571,7 @@
   function navigate(page) {
     document.querySelectorAll('.page').forEach((node) => node.classList.toggle('active', node.id === 'page-' + page));
     document.querySelectorAll('.nav-item').forEach((node) => node.classList.toggle('active', node.dataset.page === page));
-    const names = { studio: 'Studio', voices: 'Voice library', history: 'Projects', settings: 'Settings', dubbing: 'AI dubbing', editor: 'Audio editor', realtime: 'Live conversation' };
+    const names = { studio: 'Studio', voices: 'Voice library', history: 'Projects', settings: 'Settings', dubbing: 'AI dubbing', editor: 'Audio editor', timeline: 'Multi-track timeline', realtime: 'Live conversation' };
     $('breadcrumbCurrent').textContent = names[page] || 'Studio';
     $('sidebar').classList.remove('open');
     if (page === 'voices') {

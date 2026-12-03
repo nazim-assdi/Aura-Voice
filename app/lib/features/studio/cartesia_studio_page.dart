@@ -20,6 +20,7 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
   final _textController = TextEditingController(
     text: 'আসসালামু আলাইকুম। Aura Voice AI-তে স্বাগতম।',
   );
+  final _emphasisController = TextEditingController();
   final _player = AudioPlayer();
 
   String _language = 'bn';
@@ -50,6 +51,7 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
     _player.dispose();
     _projectController.dispose();
     _textController.dispose();
+    _emphasisController.dispose();
     super.dispose();
   }
 
@@ -118,6 +120,12 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
         emotion: _emotion,
         voiceId: _selectedVoiceId,
         pronunciationDictionaryId: _selectedDictionaryId,
+        emphasisPhrases: _emphasisController.text
+            .split(RegExp(r'[\\r\\n,]'))
+            .map((item) => item.trim())
+            .where((item) => item.isNotEmpty)
+            .take(20)
+            .toList(growable: false),
       );
       if (!mounted) return;
       setState(() {
@@ -396,6 +404,18 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                       onChanged: _language == 'en'
                           ? (value) => setState(() => _emotion = value)
                           : null,
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _emphasisController,
+                      minLines: 1,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Emphasize phrases (optional)',
+                        hintText: 'Enter phrases separated by commas',
+                        helperText: 'Uses Cartesia volume tags to raise selected phrases; this is not pitch emphasis.',
+                        filled: true,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     if (_dictionaries.isNotEmpty)

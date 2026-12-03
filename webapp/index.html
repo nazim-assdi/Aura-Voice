@@ -9,6 +9,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script src="/timeline.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -31,6 +32,7 @@
         <button class="nav-item" data-page="history"><span class="nav-icon">◷</span><span>Projects</span></button>
         <button class="nav-item" data-page="dubbing"><span class="nav-icon">⇄</span><span>AI dubbing</span></button>
         <button class="nav-item" data-page="editor"><span class="nav-icon">〽</span><span>Audio editor</span></button>
+        <button class="nav-item" data-page="timeline"><span class="nav-icon">▦</span><span>Multi-track timeline</span></button>
         <button class="nav-item" data-page="realtime"><span class="nav-icon">◉</span><span>Live conversation</span></button>
       </nav>
 
@@ -258,6 +260,81 @@
         </section>
         <section class="panel output-panel editor-output"><div class="output-empty" id="editorOutputEmpty"><div class="output-orb">〽</div><h2>Your edited master will appear here</h2><p>The edited WAV file can be previewed, downloaded and saved to a project.</p></div><div class="output-content hidden" id="editorOutputContent"><div class="output-title-row"><div><p class="eyebrow">EDITED MASTER</p><h2>Audio export</h2><p class="output-meta" id="editorOutputMeta">WAV · 16-bit PCM</p></div><span class="ready-badge"><span></span> READY</span></div><audio id="editorOutputPlayer" controls></audio><div class="output-actions"><span class="output-file-info" id="editorFileInfo"></span><button class="secondary-button" id="downloadEditedButton">↓ Download WAV</button></div></div></section>
         <div class="notice-bar" id="editorNotice" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="page" id="page-timeline">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">MULTI-TRACK VIDEO & AUDIO EDITOR</p>
+            <h1>Timeline Studio<span class="heading-period">.</span></h1>
+            <p class="page-subtitle">Arrange video and audio clips, trim, split, mix and export a WebM master locally in your browser.</p>
+          </div>
+          <span class="soft-badge muted-badge">LOCAL MEDIA PROCESSING</span>
+        </div>
+        <section class="panel timeline-toolbar-panel">
+          <input id="timelineFiles" type="file" accept="video/*,audio/*" multiple hidden>
+          <button class="primary-button" id="timelineImport">↑ Import media</button>
+          <button class="secondary-button" id="timelinePlay">▶ Play</button>
+          <button class="secondary-button" id="timelineStop">■ Stop</button>
+          <button class="secondary-button" id="timelineSplit">Split at playhead</button>
+          <button class="quiet-button" id="timelineDelete">Delete clip</button>
+          <button class="secondary-button" id="timelineExport">Export WebM</button>
+          <span class="timeline-toolbar-note" id="timelineMediaCount">No media imported</span>
+        </section>
+        <div class="timeline-editor-layout">
+          <section class="panel timeline-work-panel">
+            <div class="timeline-scroller" id="timelineScroller">
+              <div class="timeline-stage" id="timelineStage">
+                <div class="timeline-ruler" id="timelineRuler"></div>
+                <div class="timeline-lanes" id="timelineLanes">
+                  <div class="timeline-lane" data-track="0"><strong>VIDEO 1</strong><span>Main picture</span></div>
+                  <div class="timeline-lane" data-track="1"><strong>VIDEO 2</strong><span>Overlay / B-roll</span></div>
+                  <div class="timeline-lane" data-track="2"><strong>VIDEO 3</strong><span>Additional picture</span></div>
+                  <div class="timeline-lane" data-track="3"><strong>AUDIO 1</strong><span>Dialogue / Voice</span></div>
+                  <div class="timeline-lane" data-track="4"><strong>AUDIO 2</strong><span>Music / Bed</span></div>
+                  <div class="timeline-lane" data-track="5"><strong>AUDIO 3</strong><span>Sound effects</span></div>
+                </div>
+                <div class="timeline-playhead" id="timelinePlayhead"><span></span></div>
+              </div>
+            </div>
+            <div class="timeline-work-note" id="timelineWorkNote">Import media to start. Drag clips to reposition them; use the clip edges to trim.</div>
+          </section>
+          <aside class="panel timeline-inspector">
+            <p class="eyebrow">CLIP INSPECTOR</p>
+            <canvas id="timelinePreview" width="640" height="360"></canvas>
+            <div class="timeline-time-display" id="timelineTimeDisplay">00:00.000</div>
+            <div class="form-field">
+              <label class="field-label" for="timelineTrackSelect">TRACK</label>
+              <select class="select-input" id="timelineTrackSelect">
+                <option value="0">Video 1</option><option value="1">Video 2</option><option value="2">Video 3</option>
+                <option value="3">Audio 1</option><option value="4">Audio 2</option><option value="5">Audio 3</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <div class="slider-heading"><label class="field-label" for="timelineGain">CLIP GAIN</label><output id="timelineGainValue">100%</output></div>
+              <input class="range-slider" id="timelineGain" type="range" min="0" max="2" step="0.05" value="1">
+            </div>
+            <div class="form-field">
+              <div class="slider-heading"><label class="field-label" for="timelineFadeIn">FADE IN</label><output id="timelineFadeInValue">0.0 s</output></div>
+              <input class="range-slider" id="timelineFadeIn" type="range" min="0" max="10" step="0.1" value="0">
+            </div>
+            <div class="form-field">
+              <div class="slider-heading"><label class="field-label" for="timelineFadeOut">FADE OUT</label><output id="timelineFadeOutValue">0.0 s</output></div>
+              <input class="range-slider" id="timelineFadeOut" type="range" min="0" max="10" step="0.1" value="0">
+            </div>
+            <div class="form-field">
+              <div class="slider-heading"><label class="field-label" for="timelineOpacity">VIDEO OPACITY</label><output id="timelineOpacityValue">100%</output></div>
+              <input class="range-slider" id="timelineOpacity" type="range" min="0" max="1" step="0.05" value="1">
+            </div>
+            <div class="form-field">
+              <div class="slider-heading"><label class="field-label" for="timelineZoom">TIMELINE ZOOM</label><output id="timelineZoomValue">64 px/s</output></div>
+              <input class="range-slider" id="timelineZoom" type="range" min="24" max="160" step="4" value="64">
+            </div>
+            <label class="timeline-mute"><input id="timelineMute" type="checkbox"> Mute selected clip</label>
+            <button class="secondary-button full-button" id="timelineSetPlayhead">Set playhead to clip start</button>
+          </aside>
+        </div>
+        <div class="notice-bar" id="timelineNotice" role="status" aria-live="polite"></div>
       </section>
 
       <section class="page" id="page-realtime">

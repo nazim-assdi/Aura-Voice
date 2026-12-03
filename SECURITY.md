@@ -22,18 +22,16 @@ Aura Voice AI handles account credentials, scripts, audio files and requests to 
 - Database schema is currently initialized with SQLAlchemy `create_all`; a versioned migration workflow (for example, Alembic) should be introduced before schema changes are promoted to a mature production deployment.
 - Realtime STT/TTS uses an ephemeral provider token. Keep grants and lifetime minimal; do not log the token or audio content.
 - LLM and speech providers receive the text/audio required to perform the requested operation. Review provider terms, data retention and regional controls before sending sensitive content.
+- Professional clone samples are transmitted to Cartesia for training. Noise-removal source audio is transmitted to ElevenLabs. Lip-sync video and audio are uploaded to Sync Labs using expiring upload URLs. Aura stores job metadata and consent fingerprints; external providers control their own retention and deletion behavior.
+- The multi-track browser timeline processes imported media locally with browser object URLs and browser media APIs; timeline media is not uploaded to Aura by the editor. WebM export is performed locally.
 
 ## Voice permission
 
 Voice profiles and cloning features must be limited to a voice the account owner controls or a voice for which the account owner has explicit authorization from the voice owner. A checkbox alone is not sufficient proof for high-risk use cases.
 
-Before voice enrollment or cloning is enabled, implement:
-- Authenticated accounts and ownership checks.
-- Clear, purpose-specific consent and durable consent records.
-- Revocation and deletion at the voice-profile and source-recording level.
-- Access controls, audit events, abuse reporting and rate limits.
-- Provenance disclosure for generated or transformed speech.
-- Retention limits and secure handling of source recordings.
+Current voice enrollment features require authenticated accounts, owner-scoped profiles, purpose-specific permission attestation, a consent audit record and rate limits. Instant and professional clone source audio is sent to Cartesia for the requested operation; Aura stores a SHA-256 fingerprint and consent metadata, not the original uploaded audio. Professional enrollment requires at least 30 minutes of single-speaker PCM WAV training data. Cartesia's plan and provider retention terms govern the training dataset and model after upload.
+
+The current checkbox is an attestation, not independent identity verification or cryptographic proof of the speaker's consent. Before public or high-risk deployment, add verified speaker identity/consent, abuse review/reporting, and a documented provider-retention/revocation policy. Never present a checked box as proof that the speaker approved the clone.
 
 Do not use Aura Voice AI to impersonate people, deceive listeners, commit fraud, evade identity checks or create non-consensual synthetic speech.
 
@@ -59,3 +57,12 @@ Do not publish exploitable details in a public issue. Contact the repository own
 - Voice conversion only accepts a public library voice or a private clone owned by the signed-in account.
 - Watermark detection checks only for supported Cartesia Sonic watermarks. A negative result does not prove that audio is human-recorded or free of synthetic audio from other providers.
 - The consent attestation is a basic permission gate, not identity verification or proof of consent. Add verified consent, abuse review and legal review before broad public voice-cloning deployment.
+
+
+## External media processing and consent
+
+- Professional voice training requires the user to attest that they own the voice or have explicit permission from the speaker. The original WAV files are transmitted to Cartesia; Aura retains the consent event and combined SHA-256 fingerprint, not the WAV bytes.
+- Noise removal sends the selected recording to ElevenLabs Audio Isolation after a separate permission confirmation.
+- Lip-sync sends the selected MP4 and replacement audio to Sync Labs after a speaker/likeness permission confirmation. Jobs are owner-scoped in Aura; the provider output is referenced by URL.
+- These permission checkboxes do not verify identity, authority or consent independently. Stronger verification, user dispute handling and a reviewed deletion/retention policy remain prerequisites for high-risk public use.
+- Never use these tools to impersonate a person without permission or mislead viewers about whether speech or video was altered.

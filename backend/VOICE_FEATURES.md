@@ -16,3 +16,16 @@ All provider requests are made by the backend using the server-side `AURA_CARTES
 Clone and voice-change uploads require explicit permission attestation. Aura retains only a SHA-256 fingerprint and consent audit record for these requests, not the uploaded source recording. Private Cartesia clones are mapped to the creating Aura account; another account cannot list or use them. Account deletion removes the Aura metadata and requests a provider-side deletion for cloned voices in the normal revocation flow.
 
 The default feature quotas are 2 clone requests, 10 voice conversions, 20 watermark checks and 20 dictionary writes per account per UTC day. They are separate from the Cartesia account's own limits and credits.
+
+
+## Professional voice training and production tools
+
+- `POST /api/v1/production/voices/pro-clones` starts a Cartesia dataset/fine-tune enrollment. It accepts 1-10 PCM WAV files, checks a combined duration of at least 1,800 seconds, requires a permission attestation and stores only a SHA-256 fingerprint/provider job IDs in Aura. Source audio is uploaded to Cartesia.
+- `GET /api/v1/production/voices/pro-clones` lists the caller's jobs; `GET /{enrollment_id}` refreshes Cartesia training state and registers a completed voice as an owner-scoped private voice; `DELETE /{enrollment_id}` requests provider-side deletion.
+- `POST /api/v1/production/elevenlabs/tts` uses provider-native stability, similarity/clarity, style and speed. Pitch is applied afterwards with FFmpeg and is real audio post-processing, not a Cartesia voice setting.
+- `POST /api/v1/production/sound-effects` uses ElevenLabs Sound Effects v3; `POST /api/v1/production/audio/noise-removal` uses ElevenLabs Audio Isolation and requires a separate permission confirmation.
+- `POST /api/v1/production/lipsync` sends MP4 and WAV/MP3 assets to Sync Labs and returns an asynchronous owner-scoped job; `GET /api/v1/production/lipsync/{job_id}` polls render status/output URL.
+- Cartesia TTS `emphasis_phrases` inserts supported volume tags around selected phrases. It does not alter pitch or phoneme stress.
+- The browser multi-track timeline is local-only: two video lanes and two audio lanes, clip move/trim/split, opacity, mute/gain, preview and WebM export. It does not yet persist projects, export MP4 or include full transitions/keyframes/subtitle workflows.
+
+Optional provider secrets are `AURA_ELEVENLABS_API_KEY` and `AURA_SYNC_API_KEY`. Do not expose them in Flutter, JS or web builds.

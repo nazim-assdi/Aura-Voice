@@ -63,10 +63,14 @@ Set secrets in the Render service Environment page. Never commit secret values o
 | `AURA_DATABASE_URL` | accounts/projects/quotas | Render Postgres async connection string |
 | `AURA_AUTH_JWT_SECRET` | accounts/sessions | At least 32 random characters; use Render-generated secret |
 | `AURA_SPEECH_PROVIDER` | TTS/STT | `cartesia` |
-| `AURA_CARTESIA_API_KEY` | TTS/STT/realtime | Keep server-side only |
+| `AURA_CARTESIA_API_KEY` | Cartesia TTS/STT, instant/PVC voice workflows | Keep server-side only |
+| `AURA_ELEVENLABS_API_KEY` | advanced TTS, SFX v3 and AI audio isolation | Optional, server-side only |
+| `AURA_SYNC_API_KEY` | automatic lip-sync jobs | Optional, server-side only |
 | `AURA_LLM_API_KEY` | translation/AI replies | OpenAI-compatible provider key |
 | `AURA_LLM_MODEL` | translation/AI replies | A model enabled for the supplied provider |
 | `AURA_CORS_ORIGINS` | browser client | Comma-separated trusted origins |
+
+Optional external provider keys: set `AURA_ELEVENLABS_API_KEY` for advanced TTS, SFX generation and audio isolation, and `AURA_SYNC_API_KEY` for async lip-sync. These APIs may incur separate provider charges and plan limits. FFmpeg is bundled through `imageio-ffmpeg` for pitch processing.
 
 Optional Cartesia settings: `AURA_CARTESIA_MODEL_ID=sonic-3.6`, `AURA_CARTESIA_STT_MODEL_ID=ink-whisper`, `AURA_CARTESIA_REALTIME_STT_MODEL_ID=ink-2`, `AURA_CARTESIA_VERSION=2026-08-14`, `AURA_CARTESIA_TIMEOUT_SECONDS=45`, and `AURA_CARTESIA_VOICE_ID` (a default voice is not required when the caller selects one).
 
@@ -108,6 +112,10 @@ For Android emulator networking, use `http://10.0.2.2:8000`. A physical device n
 - `GET /api/v1/speech/voices`; `POST /api/v1/speech/generate`.
 - `/api/v1/dubbing/transcribe`, `/translate`, `/render`.
 - `/api/v1/realtime/token`, `/respond`.
+- `/api/v1/production/voices/pro-clones` — professional voice training enrollment, status, ownership and deletion.
+- `/api/v1/production/elevenlabs/tts` — stability/clarity/style/speed controls and post-render pitch.
+- `/api/v1/production/sound-effects`, `/audio/noise-removal`, `/audio/process`.
+- `/api/v1/production/lipsync` — asynchronous Sync Labs job create/status.
 
 OpenAPI docs are served at `/docs` when the API is running.
 
@@ -115,7 +123,7 @@ OpenAPI docs are served at `/docs` when the API is running.
 
 Implemented account/session controls and request limits are an initial security baseline, not a guarantee of abuse-proof production operation. Before opening public registration, finish database provisioning, add email verification and password reset, configure a backup/retention policy, move audio bytes to private object storage, add monitoring/abuse review and test quotas under concurrency. Realtime usage also needs provider-side spend monitoring. See [SECURITY.md](SECURITY.md).
 
-Still not implemented: professional voice-clone enrollment with verified identity/consent; automatic lip-sync and a full multi-track video timeline; prompt-to-SFX generation; dedicated AI noise removal/enhancement; native stability/clarity, pitch and word-emphasis controls; universal watermark generation/detection; team workspaces and billing; email verification/password reset; private object-storage lifecycle; offline model packs; subtitle export; and signed store releases. The current clone API is an instant private clone with a permission attestation, and watermark support checks Cartesia watermarks only.
+Implemented in this branch: Cartesia Professional Voice Clone enrollment and status tracking (speaker permission attestation + at least 30 minutes of PCM WAV); ElevenLabs advanced TTS with native stability, similarity/clarity, style and speed plus post-render pitch DSP; Cartesia phrase emphasis via supported volume tags; prompt-to-SFX v3; ElevenLabs speech isolation; a local browser timeline (2 video + 2 audio tracks, move/trim/split, gain/mute, opacity, preview and local WebM export); and asynchronous Sync Labs lip-sync jobs. Timeline project persistence, MP4 export, advanced transitions/keyframes, subtitles and verified speaker identity/consent are not yet included. External provider keys and account credits/plans are required for paid features. Cartesia watermark detection remains Cartesia-specific.
 
 ## Build artifacts
 

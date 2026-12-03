@@ -31,7 +31,9 @@ jobs:
         working-directory: backend
         run: python -m pip install -r requirements-dev.txt
       - name: Validate online studio JavaScript
-        run: node --check webapp/app.js
+        run: |
+          node --check webapp/app.js
+          node --check webapp/timeline.js
       - name: Run API tests
         working-directory: backend
         run: python -m pytest -q

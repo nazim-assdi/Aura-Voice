@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/services/api_client.dart';
 import '../../core/theme/aura_theme.dart';
+import 'production_tools_section.dart';
 
 class VoiceLabPage extends StatefulWidget {
   const VoiceLabPage({super.key});
@@ -603,6 +604,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
                   ],
                 ],
               ),
+              const ProductionToolsSection(),
               if (_error != null) ...[
                 const SizedBox(height: 14),
                 _LabNotice(message: _error!, isError: true),

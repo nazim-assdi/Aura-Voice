@@ -276,6 +276,7 @@ class ApiClient {
     String? emotion,
     String? voiceId,
     String? pronunciationDictionaryId,
+    List<String> emphasisPhrases = const [],
   }) async {
     final response = await _send(
       (headers) => http.post(
@@ -297,6 +298,8 @@ class ApiClient {
           if (pronunciationDictionaryId != null &&
               pronunciationDictionaryId.isNotEmpty)
             'pronunciation_dict_id': pronunciationDictionaryId,
+          if (emphasisPhrases.isNotEmpty)
+            'emphasis_phrases': emphasisPhrases,
         }),
       ),
     );

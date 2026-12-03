@@ -289,6 +289,8 @@ def test_professional_clone_enforces_minimum_duration(authenticated_client, monk
 
     class FakeProfessionalCartesia:
         is_ready = True
+        async def create_dataset(self, **kwargs):
+            return "dataset-under-duration-test"
 
     register(authenticated_client)
     monkeypatch.setattr(production_endpoint, "get_speech_provider", lambda: FakeProfessionalCartesia())
@@ -380,7 +382,7 @@ def test_elevenlabs_advanced_speech_and_pitch_processing(authenticated_client, m
     from app.api.v1.endpoints import production as production_endpoint
 
     register(authenticated_client)
-    monkeypatch.setattr(production_endpoint.elevenlabs, "is_ready", True)
+    monkeypatch.setattr(production_endpoint.settings, "elevenlabs_api_key", "test-elevenlabs-key")
 
     async def fake_synthesize(**kwargs):
         assert kwargs["stability"] == 0.8
@@ -409,7 +411,7 @@ def test_prompt_to_sfx_uses_paid_provider_only_when_configured(authenticated_cli
     from app.api.v1.endpoints import production as production_endpoint
 
     register(authenticated_client)
-    monkeypatch.setattr(production_endpoint.elevenlabs, "is_ready", True)
+    monkeypatch.setattr(production_endpoint.settings, "elevenlabs_api_key", "test-elevenlabs-key")
 
     async def fake_sfx(**kwargs):
         assert kwargs["prompt"] == "Soft rain on a window"
@@ -431,7 +433,7 @@ def test_noise_removal_requires_permission_and_uses_audio_isolation(authenticate
     from app.api.v1.endpoints import production as production_endpoint
 
     register(authenticated_client)
-    monkeypatch.setattr(production_endpoint.elevenlabs, "is_ready", True)
+    monkeypatch.setattr(production_endpoint.settings, "elevenlabs_api_key", "test-elevenlabs-key")
 
     async def fake_isolation(**kwargs):
         assert kwargs["audio"] == b"noisy-audio"
@@ -457,7 +459,7 @@ def test_lipsync_requires_video_subject_consent(authenticated_client, monkeypatc
     from app.api.v1.endpoints import production as production_endpoint
 
     register(authenticated_client)
-    monkeypatch.setattr(production_endpoint.sync_labs, "is_ready", True)
+    monkeypatch.setattr(production_endpoint.settings, "sync_api_key", "test-sync-key")
     response = authenticated_client.post(
         "/api/v1/production/lipsync",
         data={"consent_confirmed": "false"},
