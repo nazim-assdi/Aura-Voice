@@ -29,6 +29,8 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
   String _audioFormat = 'wav';
   String? _emotion;
   List<Map<String, dynamic>> _voices = [];
+  List<Map<String, dynamic>> _dictionaries = [];
+  String? _selectedDictionaryId;
   bool _loadingVoices = false;
   bool _generating = false;
   bool _saving = false;
@@ -40,6 +42,7 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
   void initState() {
     super.initState();
     _loadVoices();
+    _loadDictionaries();
   }
 
   @override
@@ -78,6 +81,21 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
     }
   }
 
+  Future<void> _loadDictionaries() async {
+    try {
+      final dictionaries = await _api.listPronunciationDictionaries();
+      if (!mounted) return;
+      setState(() {
+        _dictionaries = dictionaries;
+        if (!_dictionaries.any((item) => item['id'] == _selectedDictionaryId)) {
+          _selectedDictionaryId = null;
+        }
+      });
+    } catch (_) {
+      // Dictionary management is optional when the backend workspace is unavailable.
+    }
+  }
+
   Future<void> _generate() async {
     final text = _textController.text.trim();
     if (text.isEmpty || _generating) return;
@@ -99,6 +117,7 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
         audioFormat: _audioFormat,
         emotion: _emotion,
         voiceId: _selectedVoiceId,
+        pronunciationDictionaryId: _selectedDictionaryId,
       );
       if (!mounted) return;
       setState(() {
@@ -374,6 +393,35 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                       ],
                       onChanged: (value) => setState(() => _emotion = value),
                     ),
+                    const SizedBox(height: 14),
+                    if (_dictionaries.isNotEmpty)
+                      DropdownButtonFormField<String?>(
+                        initialValue: _selectedDictionaryId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Pronunciation dictionary',
+                          helperText: 'Optional word and name pronunciation corrections.',
+                          filled: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('No pronunciation dictionary'),
+                          ),
+                          ..._dictionaries.map(
+                            (item) => DropdownMenuItem<String?>(
+                              value: item['id']?.toString(),
+                              child: Text(item['name']?.toString() ?? 'Dictionary'),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) => setState(() => _selectedDictionaryId = value),
+                      )
+                    else
+                      Text(
+                        'Create a private pronunciation dictionary in Voice Lab to correct names and difficult words.',
+                        style: theme.textTheme.bodySmall?.copyWith(color: AuraTheme.muted, height: 1.4),
+                      ),
                   ],
                 ),
               ),
