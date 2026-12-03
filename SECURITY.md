@@ -49,3 +49,13 @@ Do not use Aura Voice AI to impersonate people, deceive listeners, commit fraud,
 ## Reporting
 
 Do not publish exploitable details in a public issue. Contact the repository owner through GitHub's private vulnerability reporting feature when available.
+
+
+## Voice cloning, conversion and provenance
+
+- Cartesia clones are created as private voices and mapped to an authenticated Aura account. Clients can only list and revoke profiles owned by their account.
+- Clone and voice-conversion routes require explicit rights/permission attestation. Aura stores the attestation text, consent version, timestamp and SHA-256 digest of the uploaded source audio; the original uploaded recording is not retained by these endpoints.
+- Revoking an Aura voice profile also requests deletion of the provider voice. Consent audit rows remain until account deletion.
+- Voice conversion only accepts a public library voice or a private clone owned by the signed-in account.
+- Watermark detection checks only for supported Cartesia Sonic watermarks. A negative result does not prove that audio is human-recorded or free of synthetic audio from other providers.
+- The consent attestation is a basic permission gate, not identity verification or proof of consent. Add verified consent, abuse review and legal review before broad public voice-cloning deployment.

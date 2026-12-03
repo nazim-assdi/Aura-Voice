@@ -21,6 +21,9 @@ def test_capabilities_do_not_claim_unimplemented_features() -> None:
     assert body["engine_mode"] == "hybrid"
     assert body["speech_generation_ready"] is False
     assert body["voice_cloning_ready"] is False
+    assert body["voice_conversion_ready"] is False
+    assert body["pronunciation_dictionary_ready"] is False
+    assert body["watermark_detection_ready"] is False
     assert body["live_audio_routing_ready"] is False
 
 

@@ -35,7 +35,10 @@ Aura Voice AI is designed for Web, Android, iOS, Windows, macOS and Linux. The F
 **Important:** the production Postgres database is a required dependency for accounts, quotas, projects and audio assets. Without it, `/health` can return HTTP 200 while `database_ready` and `auth_ready` remain false; protected endpoints deliberately reject requests. The current data models store audio bytes in Postgres. The 100 MB per-user cap is a safeguard, not a replacement for object storage at scale.
 
 ### Speech and creative tools
-- Cartesia Sonic request/response TTS with WAV or MP3 output, voice selection, speed, volume and supported emotion controls.
+- Cartesia Sonic request/response TTS with WAV or MP3 output, voice selection, speed, volume, supported emotion controls and private pronunciation dictionaries.
+- Private Cartesia instant voice clones with owner scoping, explicit permission attestation, a consent audit, SHA-256 source fingerprints and provider deletion; uploaded source audio is not retained by the clone endpoint.
+- Speech-to-speech voice conversion through Cartesia Voice Changer, with source/target permission attestation and owner-scoped private clone access.
+- Cartesia watermark verification for supported Sonic-generated audio. The result detects Cartesia's watermark only and does not certify that other audio is non-synthetic.
 - Cartesia voice catalogue endpoint and account-owned voice favourites.
 - Cartesia file transcription endpoint for supported audio uploads.
 - AI dubbing workflow: transcribe → translate → choose target voice → render the new audio track.

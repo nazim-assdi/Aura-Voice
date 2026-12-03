@@ -1,17 +1,23 @@
+import hashlib
 from typing import Literal
+from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
+from sqlalchemy import select
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.api.deps import CurrentUser, SessionDep
 from app.core.client_ip import get_client_ip
 from app.core.limits import (
+    consume_feature_quota,
     consume_generation_quota,
     enforce_rate_limit,
+    refund_feature_quota,
     refund_generation_quota,
 )
 from app.engines.registry import get_speech_provider
+from app.models import PronunciationDictionary, VoiceConsentEvent, VoiceProfile
 
 router = APIRouter()
 
@@ -30,6 +36,7 @@ class SpeechGenerateRequest(BaseModel):
         "apologetic", "hesitant", "confused", "anxious", "scared",
         "proud", "confident", "skeptical", "contemplative", "determined",
     ] | None = None
+    pronunciation_dict_id: str | None = Field(default=None, max_length=36)
 
 
 def client_bucket(request: Request) -> str:
@@ -86,6 +93,18 @@ async def generate_speech(
             },
         )
 
+    provider_dictionary_id = None
+    if payload.pronunciation_dict_id:
+        dictionary = await session.scalar(
+            select(PronunciationDictionary).where(
+                PronunciationDictionary.id == payload.pronunciation_dict_id,
+                PronunciationDictionary.owner_id == user.id,
+            )
+        )
+        if not dictionary:
+            raise HTTPException(status_code=404, detail="Pronunciation dictionary not found.")
+        provider_dictionary_id = dictionary.provider_dictionary_id
+
     await consume_generation_quota(session, user.id, len(payload.text))
     try:
         audio_bytes = await provider.synthesize(
@@ -96,6 +115,7 @@ async def generate_speech(
             speed=payload.speed,
             volume=payload.volume,
             emotion=payload.emotion,
+            pronunciation_dict_id=provider_dictionary_id,
         )
     except ValueError as exc:
         await refund_generation_quota(session, user.id, len(payload.text))
@@ -119,3 +139,195 @@ async def generate_speech(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+VOICE_AUDIO_TYPES = {
+    "audio/wav": "audio/wav",
+    "audio/x-wav": "audio/wav",
+    "audio/mpeg": "audio/mpeg",
+    "audio/mp3": "audio/mpeg",
+    "audio/ogg": "audio/ogg",
+    "application/ogg": "audio/ogg",
+    "audio/flac": "audio/flac",
+    "audio/x-flac": "audio/flac",
+    "audio/webm": "audio/webm",
+    "audio/mp4": "audio/mp4",
+    "video/mp4": "video/mp4",
+    "application/octet-stream": "application/octet-stream",
+}
+VOICE_CONSENT_VERSION = "2026-12-03"
+VOICE_CHANGE_CONSENT = (
+    "I have permission to upload and transform this source recording, "
+    "and I have permission to use the selected target voice."
+)
+WATERMARK_CONSENT = "I have the right to upload and analyze this audio file."
+
+
+def validated_audio_type(file: UploadFile) -> str:
+    raw = (file.content_type or "application/octet-stream").lower().split(";", 1)[0]
+    return VOICE_AUDIO_TYPES.get(raw, "")
+
+
+async def _target_voice_is_allowed(
+    *,
+    target_voice_id: str,
+    language: str,
+    owner_id: str,
+    session: SessionDep,
+    provider,
+) -> VoiceProfile | None:
+    own_profile = await session.scalar(
+        select(VoiceProfile).where(
+            VoiceProfile.owner_id == owner_id,
+            VoiceProfile.provider_voice_id == target_voice_id,
+            VoiceProfile.revoked_at.is_(None),
+        )
+    )
+    if own_profile:
+        return own_profile
+    try:
+        catalogue = await provider.list_voices(language=language, limit=100)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    for item in catalogue:
+        access = item.get("access") if isinstance(item.get("access"), dict) else {}
+        is_public = (
+            item.get("is_public") is True
+            or item.get("access") == "public"
+            or access.get("type") == "public"
+            or access.get("visibility") == "public"
+        )
+        if item.get("id") == target_voice_id and is_public:
+            return None
+    raise HTTPException(
+        status_code=404,
+        detail="Choose a public library voice or a private clone owned by your account.",
+    )
+
+
+@router.post("/voice-changer")
+async def change_voice(
+    request: Request,
+    user: CurrentUser,
+    session: SessionDep,
+    file: UploadFile = File(...),
+    target_voice_id: str = Form(min_length=1, max_length=128),
+    language: str = Form(default="en", min_length=2, max_length=16),
+    consent_confirmed: bool = Form(default=False),
+) -> Response:
+    await enforce_rate_limit(session, f"voice-change-user:{user.id}", limit=10)
+    await enforce_rate_limit(session, f"voice-change-ip:{client_bucket(request)}", limit=30)
+    if not consent_confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "voice_change_consent_required",
+                "message": "Confirm that you have permission to use the source recording and target voice.",
+            },
+        )
+    media_type = validated_audio_type(file)
+    if not media_type:
+        raise HTTPException(status_code=415, detail="Upload WAV, MP3, OGG, FLAC, M4A or WebM audio.")
+    content = await file.read(16 * 1024 * 1024 + 1)
+    if not content or len(content) > 16 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Voice conversion source files are limited to 16 MB.")
+
+    provider = get_speech_provider()
+    if not provider.is_ready or not hasattr(provider, "voice_changer"):
+        raise HTTPException(status_code=503, detail="Voice conversion is not configured on this server.")
+    own_profile = await _target_voice_is_allowed(
+        target_voice_id=target_voice_id,
+        language=language,
+        owner_id=user.id,
+        session=session,
+        provider=provider,
+    )
+    await consume_feature_quota(session, user.id, "voice_change")
+    source_hash = hashlib.sha256(content).hexdigest()
+    try:
+        audio = await provider.voice_changer(
+            audio=content,
+            filename=(file.filename or "voice-source.wav"),
+            media_type=media_type,
+            target_voice_id=target_voice_id,
+            audio_format="mp3",
+        )
+    except ValueError as exc:
+        await refund_feature_quota(session, user.id, "voice_change")
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        await refund_feature_quota(session, user.id, "voice_change")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    session.add(VoiceConsentEvent(
+        id=str(uuid4()),
+        owner_id=user.id,
+        voice_profile_id=own_profile.id if own_profile else None,
+        action="voice_change",
+        source_sha256=source_hash,
+        target_voice_id=target_voice_id,
+        consent_text=VOICE_CHANGE_CONSENT,
+        consent_version=VOICE_CONSENT_VERSION,
+    ))
+    await session.commit()
+    return Response(
+        content=audio,
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/watermark/detect")
+async def detect_audio_watermark(
+    request: Request,
+    user: CurrentUser,
+    session: SessionDep,
+    file: UploadFile = File(...),
+    consent_confirmed: bool = Form(default=False),
+) -> dict[str, object]:
+    await enforce_rate_limit(session, f"watermark-user:{user.id}", limit=20)
+    await enforce_rate_limit(session, f"watermark-ip:{client_bucket(request)}", limit=40)
+    if not consent_confirmed:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "audio_upload_consent_required",
+                "message": "Confirm that you have the right to upload this audio for watermark analysis.",
+            },
+        )
+    media_type = validated_audio_type(file)
+    if not media_type:
+        raise HTTPException(status_code=415, detail="Upload WAV, MP3, OGG, FLAC, M4A or WebM audio.")
+    content = await file.read(32 * 1024 * 1024 + 1)
+    if not content or len(content) > 32 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Watermark analysis files are limited to 32 MB.")
+
+    provider = get_speech_provider()
+    if not provider.is_ready or not hasattr(provider, "detect_watermark"):
+        raise HTTPException(status_code=503, detail="Watermark detection is not configured.")
+    await consume_feature_quota(session, user.id, "watermark")
+    try:
+        result = await provider.detect_watermark(
+            audio=content,
+            filename=(file.filename or "audio-to-check.wav"),
+            media_type=media_type,
+        )
+    except ValueError as exc:
+        await refund_feature_quota(session, user.id, "watermark")
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        await refund_feature_quota(session, user.id, "watermark")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    session.add(VoiceConsentEvent(
+        id=str(uuid4()),
+        owner_id=user.id,
+        voice_profile_id=None,
+        action="watermark_check",
+        source_sha256=hashlib.sha256(content).hexdigest(),
+        target_voice_id=None,
+        consent_text=WATERMARK_CONSENT,
+        consent_version=VOICE_CONSENT_VERSION,
+    ))
+    await session.commit()
+    return result

@@ -139,6 +139,10 @@ FEATURE_DAILY_LIMITS = {
     "transcription": 20,
     "translation": 30,
     "conversation": 60,
+    "voice_clone": 2,
+    "voice_change": 10,
+    "watermark": 20,
+    "dictionary": 20,
 }
 
 

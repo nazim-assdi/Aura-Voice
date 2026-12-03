@@ -28,7 +28,10 @@ from app.models import (
     Project,
     UsageBucket,
     User,
+    PronunciationDictionary,
+    VoiceConsentEvent,
     VoiceFavorite,
+    VoiceProfile,
 )
 
 router = APIRouter(prefix="/auth")
@@ -515,6 +518,9 @@ async def delete_account(
     await session.execute(delete(AudioAsset).where(AudioAsset.owner_id == user.id))
     await session.execute(delete(Project).where(Project.owner_id == user.id))
     await session.execute(delete(VoiceFavorite).where(VoiceFavorite.owner_id == user.id))
+    await session.execute(delete(VoiceConsentEvent).where(VoiceConsentEvent.owner_id == user.id))
+    await session.execute(delete(VoiceProfile).where(VoiceProfile.owner_id == user.id))
+    await session.execute(delete(PronunciationDictionary).where(PronunciationDictionary.owner_id == user.id))
     await session.execute(delete(UsageBucket).where(UsageBucket.owner_id == user.id))
     await session.execute(delete(FeatureUsageBucket).where(FeatureUsageBucket.owner_id == user.id))
     await session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
