@@ -29,7 +29,9 @@ from app.models import (
     Project,
     UsageBucket,
     User,
+    LipSyncJob,
     PronunciationDictionary,
+    ProVoiceEnrollment,
     VoiceConsentEvent,
     VoiceFavorite,
     VoiceProfile,
@@ -529,7 +531,10 @@ async def delete_account(
             PronunciationDictionary.owner_id == user.id,
         )
     ))
-    if private_voices or private_dictionaries:
+    pro_enrollments = list(await session.scalars(
+        select(ProVoiceEnrollment).where(ProVoiceEnrollment.owner_id == user.id)
+    ))
+    if private_voices or private_dictionaries or pro_enrollments:
         provider = get_speech_provider()
         if not provider.is_ready:
             raise HTTPException(
@@ -543,6 +548,11 @@ async def delete_account(
                 await provider.delete_pronunciation_dictionary(
                     dictionary.provider_dictionary_id
                 )
+            for enrollment in pro_enrollments:
+                await provider.delete_fine_tune(enrollment.fine_tune_id)
+                await provider.delete_dataset(enrollment.dataset_id)
+                if enrollment.provider_voice_id:
+                    await provider.delete_voice(enrollment.provider_voice_id)
         except RuntimeError as exc:
             raise HTTPException(
                 status_code=502,
@@ -555,6 +565,8 @@ async def delete_account(
     await session.execute(delete(VoiceFavorite).where(VoiceFavorite.owner_id == user.id))
     await session.execute(delete(VoiceConsentEvent).where(VoiceConsentEvent.owner_id == user.id))
     await session.execute(delete(VoiceProfile).where(VoiceProfile.owner_id == user.id))
+    await session.execute(delete(ProVoiceEnrollment).where(ProVoiceEnrollment.owner_id == user.id))
+    await session.execute(delete(LipSyncJob).where(LipSyncJob.owner_id == user.id))
     await session.execute(delete(PronunciationDictionary).where(PronunciationDictionary.owner_id == user.id))
     await session.execute(delete(UsageBucket).where(UsageBucket.owner_id == user.id))
     await session.execute(delete(FeatureUsageBucket).where(FeatureUsageBucket.owner_id == user.id))

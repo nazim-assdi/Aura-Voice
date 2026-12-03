@@ -1,4 +1,6 @@
 import hashlib
+import html
+import re
 from typing import Literal
 from uuid import uuid4
 
@@ -37,6 +39,29 @@ class SpeechGenerateRequest(BaseModel):
         "proud", "confident", "skeptical", "contemplative", "determined",
     ] | None = None
     pronunciation_dict_id: str | None = Field(default=None, max_length=36)
+    emphasis_phrases: list[str] = Field(default_factory=list, max_length=20)
+
+
+def _cartesia_emphasis_text(text: str, phrases: list[str]) -> str:
+    """Escape caller text and apply Cartesia's supported volume tag to selected phrases."""
+    safe_text = html.escape(text, quote=False)
+    selected = sorted(
+        {item.strip() for item in phrases if item and item.strip()},
+        key=len,
+        reverse=True,
+    )
+    for phrase in selected:
+        if len(phrase) > 120:
+            raise HTTPException(status_code=422, detail="Each emphasis phrase is limited to 120 characters.")
+        safe_phrase = html.escape(phrase, quote=False)
+        safe_text = re.sub(
+            re.escape(safe_phrase),
+            lambda match: f'<volume ratio="1.25"/>{match.group(0)}<volume ratio="1"/>',
+            safe_text,
+            count=5,
+            flags=re.IGNORECASE,
+        )
+    return safe_text
 
 
 def client_bucket(request: Request) -> str:
@@ -138,7 +163,7 @@ async def generate_speech(
     await consume_generation_quota(session, user.id, len(payload.text))
     try:
         audio_bytes = await provider.synthesize(
-            text=payload.text,
+            text=_cartesia_emphasis_text(payload.text, payload.emphasis_phrases),
             language=payload.language,
             audio_format=payload.audio_format,
             voice_profile_id=payload.voice_profile_id,

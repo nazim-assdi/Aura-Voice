@@ -2,18 +2,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="AURA_",
-        env_file=".env",
-        extra="ignore",
-    )
+    model_config = SettingsConfigDict(env_prefix="AURA_", env_file=".env", extra="ignore")
 
     app_name: str = "Aura Voice AI API"
-    app_version: str = "0.3.0"
+    app_version: str = "0.4.0"
     environment: str = "development"
-
-    # A production DATABASE_URL and JWT secret are deliberately required.
-    # SQLite is used only for local development.
     database_url: str = ""
     auth_jwt_secret: str = ""
     access_token_minutes: int = 30
@@ -29,25 +22,23 @@ class Settings(BaseSettings):
     cartesia_version: str = "2026-08-14"
     cartesia_timeout_seconds: float = 45.0
 
-    # Optional OpenAI-compatible LLM provider for translation and agent replies.
+    elevenlabs_api_key: str = ""
+    elevenlabs_tts_model_id: str = "eleven_multilingual_v2"
+    sync_api_key: str = ""
+    external_api_timeout_seconds: float = 180.0
+
     llm_api_key: str = ""
     llm_base_url: str = "https://api.openai.com/v1"
     llm_model: str = ""
 
     cors_origins: str = (
-        "http://localhost:3000,"
-        "http://localhost:5173,"
-        "http://localhost:8080,"
+        "http://localhost:3000,http://localhost:5173,http://localhost:8080,"
         "https://aura-voice-studio.onrender.com"
     )
 
     @property
     def parsed_cors_origins(self) -> list[str]:
-        return [
-            origin.strip()
-            for origin in self.cors_origins.split(",")
-            if origin.strip()
-        ]
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
     def effective_database_url(self) -> str | None:

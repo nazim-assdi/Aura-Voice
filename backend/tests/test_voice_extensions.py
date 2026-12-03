@@ -260,3 +260,211 @@ def test_account_delete_removes_provider_voice_and_dictionary(authenticated_clie
     assert deleted.status_code == 200, deleted.text
     assert provider.deleted_voice == "cartesia-private-voice-001"
     assert provider.deleted_dictionary == "cartesia-private-dict-001"
+
+
+
+def test_cartesia_emphasis_markup_is_escaped_and_applied_to_selected_phrase():
+    result = speech_endpoint._cartesia_emphasis_text(
+        "Hello <script> & welcome to Aura Voice",
+        ["welcome to Aura Voice"],
+    )
+    assert "&lt;script&gt;" in result
+    assert "&amp;" in result
+    assert '<volume ratio="1.25"/>welcome to Aura Voice<volume ratio="1"/>' in result
+
+
+def test_professional_clone_requires_explicit_permission(authenticated_client):
+    register(authenticated_client)
+    response = authenticated_client.post(
+        "/api/v1/production/voices/pro-clones",
+        data={"name": "My professional voice", "language": "en", "consent_confirmed": "false"},
+        files={"files": ("sample.wav", b"not-a-wave", "audio/wav")},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "pro_clone_consent_required"
+
+
+def test_professional_clone_enforces_minimum_duration(authenticated_client, monkeypatch):
+    from app.api.v1.endpoints import production as production_endpoint
+
+    class FakeProfessionalCartesia:
+        is_ready = True
+
+    register(authenticated_client)
+    monkeypatch.setattr(production_endpoint, "get_speech_provider", lambda: FakeProfessionalCartesia())
+    monkeypatch.setattr(production_endpoint.settings, "cartesia_api_key", "test-cartesia")
+    monkeypatch.setattr(production_endpoint, "wav_duration_seconds", lambda _: 1799.0)
+    response = authenticated_client.post(
+        "/api/v1/production/voices/pro-clones",
+        data={"name": "My professional voice", "language": "en", "consent_confirmed": "true"},
+        files={"files": ("sample.wav", b"validates-through-duration-mock", "audio/wav")},
+    )
+    assert response.status_code == 422
+    assert "at least 30 minutes" in response.json()["detail"]
+
+
+def test_professional_clone_training_and_status_are_owner_scoped(authenticated_client, monkeypatch):
+    from app.api.v1.endpoints import production as production_endpoint
+
+    class FakeProfessionalCartesia:
+        is_ready = True
+
+        async def create_dataset(self, **kwargs):
+            self.dataset_kwargs = kwargs
+            return "cartesia-dataset-001"
+
+        async def upload_dataset_file(self, dataset_id, **kwargs):
+            self.uploaded = (dataset_id, kwargs["filename"], kwargs["audio"])
+
+        async def create_fine_tune(self, **kwargs):
+            self.fine_tune_kwargs = kwargs
+            return {"id": "cartesia-finetune-001", "status": "created"}
+
+        async def get_fine_tune(self, fine_tune_id):
+            assert fine_tune_id == "cartesia-finetune-001"
+            return {"id": fine_tune_id, "status": "completed"}
+
+        async def list_fine_tune_voices(self, fine_tune_id):
+            return [{"id": "cartesia-professional-voice-001"}]
+
+        async def delete_fine_tune(self, fine_tune_id):
+            self.deleted_fine_tune = fine_tune_id
+
+        async def delete_dataset(self, dataset_id):
+            self.deleted_dataset = dataset_id
+
+        async def delete_voice(self, voice_id):
+            self.deleted_voice = voice_id
+
+    provider = FakeProfessionalCartesia()
+    register(authenticated_client, "pvc-owner@example.com")
+    monkeypatch.setattr(production_endpoint, "get_speech_provider", lambda: provider)
+    monkeypatch.setattr(production_endpoint.settings, "cartesia_api_key", "test-cartesia")
+    monkeypatch.setattr(production_endpoint, "wav_duration_seconds", lambda _: 1800.0)
+
+    created = authenticated_client.post(
+        "/api/v1/production/voices/pro-clones",
+        data={"name": "My professional voice", "language": "en", "consent_confirmed": "true"},
+        files={"files": ("long-sample.wav", b"raw-wav-test-bytes", "audio/wav")},
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["status"] == "created"
+    assert body["duration_seconds"] == 1800
+    assert body["source_audio_retained_by_aura"] is False
+    assert provider.uploaded[0] == "cartesia-dataset-001"
+
+    refreshed = authenticated_client.get(
+        f"/api/v1/production/voices/pro-clones/{body['id']}"
+    )
+    assert refreshed.status_code == 200, refreshed.text
+    assert refreshed.json()["status"] == "completed"
+    assert refreshed.json()["voice_id"] == "cartesia-professional-voice-001"
+
+    listed = authenticated_client.get("/api/v1/voices/clones")
+    assert listed.status_code == 200
+    assert any(
+        item["voice_id"] == "cartesia-professional-voice-001"
+        for item in listed.json()["voices"]
+    )
+
+    authenticated_client.post("/api/v1/auth/logout")
+    register(authenticated_client, "other-pvc-user@example.com")
+    denied = authenticated_client.get(
+        f"/api/v1/production/voices/pro-clones/{body['id']}"
+    )
+    assert denied.status_code == 404
+
+
+def test_elevenlabs_advanced_speech_and_pitch_processing(authenticated_client, monkeypatch):
+    from app.api.v1.endpoints import production as production_endpoint
+
+    register(authenticated_client)
+    monkeypatch.setattr(production_endpoint.elevenlabs, "is_ready", True)
+
+    async def fake_synthesize(**kwargs):
+        assert kwargs["stability"] == 0.8
+        assert kwargs["clarity"] == 0.9
+        return b"elevenlabs-mp3"
+
+    monkeypatch.setattr(production_endpoint.elevenlabs, "synthesize", fake_synthesize)
+    monkeypatch.setattr(production_endpoint, "process_audio", lambda audio, **kwargs: audio + b"-pitched")
+    response = authenticated_client.post(
+        "/api/v1/production/elevenlabs/tts",
+        json={
+            "text": "Hello Aura",
+            "voice_id": "test-voice",
+            "stability": 0.8,
+            "clarity": 0.9,
+            "style": 0.2,
+            "speed": 1.0,
+            "pitch_semitones": 2,
+        },
+    )
+    assert response.status_code == 200
+    assert response.content == b"elevenlabs-mp3-pitched"
+
+
+def test_prompt_to_sfx_uses_paid_provider_only_when_configured(authenticated_client, monkeypatch):
+    from app.api.v1.endpoints import production as production_endpoint
+
+    register(authenticated_client)
+    monkeypatch.setattr(production_endpoint.elevenlabs, "is_ready", True)
+
+    async def fake_sfx(**kwargs):
+        assert kwargs["prompt"] == "Soft rain on a window"
+        assert kwargs["duration_seconds"] == 7
+        assert kwargs["loop"] is True
+        return b"generated-sfx"
+
+    monkeypatch.setattr(production_endpoint.elevenlabs, "generate_sound_effect", fake_sfx)
+    response = authenticated_client.post(
+        "/api/v1/production/sound-effects",
+        json={"prompt": "Soft rain on a window", "duration_seconds": 7, "loop": True},
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("audio/mpeg")
+    assert response.content == b"generated-sfx"
+
+
+def test_noise_removal_requires_permission_and_uses_audio_isolation(authenticated_client, monkeypatch):
+    from app.api.v1.endpoints import production as production_endpoint
+
+    register(authenticated_client)
+    monkeypatch.setattr(production_endpoint.elevenlabs, "is_ready", True)
+
+    async def fake_isolation(**kwargs):
+        assert kwargs["audio"] == b"noisy-audio"
+        return b"isolated-audio"
+
+    monkeypatch.setattr(production_endpoint.elevenlabs, "isolate_audio", fake_isolation)
+    denied = authenticated_client.post(
+        "/api/v1/production/audio/noise-removal",
+        data={"consent_confirmed": "false"},
+        files={"file": ("voice.wav", b"noisy-audio", "audio/wav")},
+    )
+    assert denied.status_code == 400
+    result = authenticated_client.post(
+        "/api/v1/production/audio/noise-removal",
+        data={"consent_confirmed": "true"},
+        files={"file": ("voice.wav", b"noisy-audio", "audio/wav")},
+    )
+    assert result.status_code == 200
+    assert result.content == b"isolated-audio"
+
+
+def test_lipsync_requires_video_subject_consent(authenticated_client, monkeypatch):
+    from app.api.v1.endpoints import production as production_endpoint
+
+    register(authenticated_client)
+    monkeypatch.setattr(production_endpoint.sync_labs, "is_ready", True)
+    response = authenticated_client.post(
+        "/api/v1/production/lipsync",
+        data={"consent_confirmed": "false"},
+        files={
+            "video": ("source.mp4", b"video-bytes", "video/mp4"),
+            "audio": ("voice.wav", b"audio-bytes", "audio/wav"),
+        },
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "lipsync_consent_required"
