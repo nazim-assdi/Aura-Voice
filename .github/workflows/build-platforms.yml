@@ -28,6 +28,10 @@ jobs:
       - name: Format Dart sources
         working-directory: app
         run: dart format lib test
+      - name: Inspect formatted Studio source near analyzer location
+        working-directory: app
+        run: |
+          nl -ba lib/features/studio/cartesia_studio_page.dart | sed -n '630,648p'
       - name: Analyze
         working-directory: app
         run: flutter analyze
