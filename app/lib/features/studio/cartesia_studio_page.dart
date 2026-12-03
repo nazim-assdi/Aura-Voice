@@ -427,18 +427,7 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                           helperText: 'Optional word and name pronunciation corrections.',
                           filled: true,
                         ),
-                        items: <DropdownMenuItem<String?>>[
-                          DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('No pronunciation dictionary'),
-                          ),
-                          ..._dictionaries.map(
-                            (item) => DropdownMenuItem<String?>(
-                              value: item['id']?.toString(),
-                              child: Text(item['name']?.toString() ?? 'Dictionary'),
-                            ),
-                          ),
-                        ],
+                        items: _pronunciationDictionaryItems(),
                         onChanged: (value) => setState(() => _selectedDictionaryId = value),
                       )
                     else
@@ -503,7 +492,7 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Your generated audio',
+                            const Text('Your generated audio',
                                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(height: 3),
                             Text('${_audioFormat.toUpperCase()} · 44.1 kHz · ${(_audioBytes!.length / 1024).toStringAsFixed(0)} KB',
@@ -543,6 +532,26 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
         ),
       ),
     );
+  }
+
+  List<DropdownMenuItem<String?>> _pronunciationDictionaryItems() {
+    final options = <DropdownMenuItem<String?>>[
+      DropdownMenuItem<String?>(
+        value: null,
+        child: const Text('No pronunciation dictionary'),
+      ),
+    ];
+    for (final dictionary in _dictionaries) {
+      final id = dictionary['id']?.toString();
+      final name = dictionary['name']?.toString() ?? 'Dictionary';
+      options.add(
+        DropdownMenuItem<String?>(
+          value: id,
+          child: Text(name),
+        ),
+      );
+    }
+    return options;
   }
 
   Widget _languageDropdown() {
