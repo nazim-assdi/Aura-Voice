@@ -136,7 +136,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
       (item) => item['language']?.toString() == _language,
     )]) {
       final id = voice['voice_id']?.toString() ?? voice['id']?.toString();
-      if (id == null || id.isEmpty) continue;
+      if (id == null || id.isEmpty) { continue; }
       unique[id] = {
         ...voice,
         'id': id,
@@ -180,7 +180,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
       });
       await _reload();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     } finally {
       if (mounted) { setState(() => _cloning = false); }
     }
@@ -191,11 +191,11 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
     if (id == null || id.isEmpty) { return; }
     try {
       await _api.deleteVoiceClone(id);
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() => _notice = 'Private voice deleted from Cartesia and Aura.');
       await _reload();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     }
   }
 
@@ -217,7 +217,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
         targetVoiceId: target,
         language: _language,
       );
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() {
         _convertedAudio = result;
         _conversionConsent = false;
@@ -225,7 +225,7 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
       });
       await _player.play(BytesSource(result));
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     } finally {
       if (mounted) { setState(() => _converting = false); }
     }
@@ -260,14 +260,14 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
     try {
       final bytes = await _readAudio(file, maxBytes: 32 * 1024 * 1024);
       final result = await _api.detectWatermark(bytes: bytes, filename: file.name);
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() {
         _watermarkResult = result;
         _watermarkConsent = false;
         _notice = 'Watermark analysis complete.';
       });
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     } finally {
       if (mounted) { setState(() => _checkingWatermark = false); }
     }
@@ -306,12 +306,12 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
         description: _dictionaryDescription.text.trim(),
         items: items,
       );
-      if (!mounted) return;
+      if (!mounted) { return; }
       _dictionaryLines.clear();
       setState(() => _notice = 'Pronunciation dictionary created. Select it in Voice Studio when generating speech.');
       await _reload();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     } finally {
       if (mounted) { setState(() => _creatingDictionary = false); }
     }
@@ -319,14 +319,14 @@ class _VoiceLabPageState extends State<VoiceLabPage> {
 
   Future<void> _deleteDictionary(Map<String, dynamic> dictionary) async {
     final id = dictionary['id']?.toString();
-    if (id == null || id.isEmpty) return;
+    if (id == null || id.isEmpty) { return; }
     try {
       await _api.deletePronunciationDictionary(id);
-      if (!mounted) return;
+      if (!mounted) { return; }
       setState(() => _notice = 'Pronunciation dictionary deleted.');
       await _reload();
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      if (mounted) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     }
   }
 
