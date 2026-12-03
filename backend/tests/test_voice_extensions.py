@@ -1,3 +1,4 @@
+from app.api.v1.endpoints import auth as auth_endpoint
 from app.api.v1.endpoints import speech as speech_endpoint
 from app.api.v1.endpoints import voices as voices_endpoint
 
@@ -225,3 +226,37 @@ def test_private_clone_cannot_be_used_by_another_account(authenticated_client, m
         },
     )
     assert denied.status_code == 404
+
+
+
+def test_account_delete_removes_provider_voice_and_dictionary(authenticated_client, monkeypatch):
+    register(authenticated_client)
+    provider = FakeCartesiaProvider()
+    monkeypatch.setattr(voices_endpoint, "get_speech_provider", lambda: provider)
+    monkeypatch.setattr(auth_endpoint, "get_speech_provider", lambda: provider)
+
+    clone = authenticated_client.post(
+        "/api/v1/voices/clone",
+        data={"name": "My Voice", "language": "en", "consent_confirmed": "true"},
+        files={"file": ("sample.wav", b"sample-audio", "audio/wav")},
+    )
+    assert clone.status_code == 201, clone.text
+
+    dictionary = authenticated_client.post(
+        "/api/v1/voices/pronunciation-dictionaries",
+        json={
+            "name": "My words",
+            "description": "",
+            "items": [{"text": "Aura", "pronunciation": "ˈɔːrə"}],
+        },
+    )
+    assert dictionary.status_code == 201, dictionary.text
+
+    deleted = authenticated_client.request(
+        "DELETE",
+        "/api/v1/auth/account",
+        json={"password": "strong-password-123"},
+    )
+    assert deleted.status_code == 200, deleted.text
+    assert provider.deleted_voice == "cartesia-private-voice-001"
+    assert provider.deleted_dictionary == "cartesia-private-dict-001"
