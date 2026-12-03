@@ -492,7 +492,7 @@ class _CartesiaStudioPageState extends State<CartesiaStudioPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Your generated audio',
+                            Text('Your generated audio',
                                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(height: 3),
                             Text('${_audioFormat.toUpperCase()} · 44.1 kHz · ${(_audioBytes!.length / 1024).toStringAsFixed(0)} KB',
