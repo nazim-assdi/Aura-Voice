@@ -74,7 +74,11 @@ class CartesiaSpeechProvider:
             "generation_config": {
                 "speed": speed,
                 "volume": volume,
-                **({"emotion": emotion} if emotion else {}),
+                **(
+                    {"emotion": emotion}
+                    if emotion and language.strip().split("-", 1)[0].lower() == "en"
+                    else {}
+                ),
             },
         }
 
