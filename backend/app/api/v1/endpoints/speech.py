@@ -93,6 +93,15 @@ async def generate_speech(
             },
         )
 
+    if payload.voice_profile_id:
+        await _target_voice_is_allowed(
+            target_voice_id=payload.voice_profile_id,
+            language=payload.language,
+            owner_id=user.id,
+            session=session,
+            provider=provider,
+        )
+
     provider_dictionary_id = None
     if payload.pronunciation_dict_id:
         dictionary = await session.scalar(
